@@ -1,0 +1,13 @@
+{
+  "name": "cadifai-solidcraft-prove",
+  "private": true,
+  "type": "module",
+  "description": "Prøvene til Cadifai SolidCraft: falsk Kontakter og falsk Opper, API-et og flaten i headless Chrome.",
+  "scripts": {
+    "api": "node api-prove.mjs",
+    "flate": "node flate-prove.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

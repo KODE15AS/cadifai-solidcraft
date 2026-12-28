@@ -98,25 +98,36 @@ er en lukket skytjeneste, men er normens modellbroker.
 
 ### Etappe 1 — én kunde, ett prosjekt, revisjoner og ett agentforslag
 
-- [ ] Repo og drengr `cadifai-solidcraft` opprettet (norm «bestilling» for
+Status 28.12.2026 (chat 0): bygget, prøvd og i drift på
+`https://cadifai-solidcraft.kode15.app`. Tre ting venter på Jørn, se
+[tilstanden etter chat 0](./2026-12-28-handover-0-til-1.md).
+
+- [x] Repo og drengr `cadifai-solidcraft` opprettet (norm «bestilling» for
       repo), AGENTS.md og handover/ fra dag én.
-- [ ] SolidCraft-release valgt og pinnet; solidcraft-web bygget og servert av
-      drengen (Brotli, `Cache-Control: immutable` på versjonerte filer).
-      Størrelsen på WASM-pakken målt.
-- [ ] Drengregister-oppføring og rute i `rutr-gateway`; A-post i `deploi-dns`.
-- [ ] Kontakter: rettighet `cadifai-solidcraft:bruk` og klient registrert
-      (`--av cadifai-solidcraft`); super admin legger rettigheten i en rolle;
-      drengen i `brukes_av` for OIDC-ruten.
-- [ ] Prosjektliste per firma; nytt prosjekt oppretter git-repo.
-- [ ] Innebygd editor med lagre-til-git, revisjonsliste, åpne revisjon og
+- [x] SolidCraft-release valgt og pinnet (`v0.76.0`, web og CLI, sjekket
+      mot SHA-256 i `Dockerfile`); solidcraft-web servert av drengen
+      (Brotli, `Cache-Control: immutable` på versjonerte filer).
+      Størrelsen på WASM-pakken målt: 300 MB ukomprimert, 70 MB med
+      Brotli 11 (82 MB med 9).
+- [x] Drengregister-oppføring og rute i `rutr-gateway` (commit `5200a3c`
+      der); A-post i `deploi-dns` (commit `a3d9749` der).
+- [ ] Kontakter:
+  - [x] rettighet `cadifai-solidcraft:bruk` og offentlig klient registrert
+        (`--av cadifai-solidcraft`);
+  - [ ] super admin legger rettigheten i en rolle (**venter på Jørn**);
+  - [x] drengen i `brukes_av` for OIDC-ruten.
+- [x] Prosjektliste per firma; nytt prosjekt oppretter git-repo.
+- [x] Innebygd editor med lagre-til-git, revisjonsliste, åpne revisjon og
       tilbakestilling.
-- [ ] Tekstdiff og visuell diff mellom to revisjoner.
-- [ ] Drengens MCP-tjeneste med første verktøyliste (endre parameter,
-      variant, bilde, STEP-eksport).
+- [x] Tekstdiff og visuell diff mellom to revisjoner.
+- [x] Drengens MCP-tjeneste med første verktøyliste (`les_design`,
+      `endre_parameter`, `lag_variant`, `bilde`, `eksporter_step`).
 - [ ] Ett hugr-forslag ende til ende: worktree + hugr (drengens MCP + Opper)
-      → gren → godta/forkast.
-- [ ] Forbrukslogg per firma i postgres.
-- [ ] OCCT-kontroll av STEP-eksport.
+      → gren → godta/forkast. Bygget, og prøvd ende til ende mot falsk
+      Opper. **Ikke prøvd mot Opper selv:** `shared/opper` er bestilt i
+      Bitvordr, og leveringen venter på Jørn.
+- [x] Forbrukslogg per firma i postgres.
+- [x] OCCT-kontroll av STEP-eksport (OpenCascade 7.8).
 - [ ] **TEST:** Jørn logger inn med passkey, lager en del, lagrer tre
       revisjoner, ser diff, ruller tilbake, ber agenten om en variant og
       godtar den — alt synlig i git.
@@ -129,21 +140,19 @@ er en lukket skytjeneste, men er normens modellbroker.
 - QCAD / 2D-tegninger.
 - Fakturering ut fra forbruksloggen.
 
-## 6. Avklaringer første chat må gjøre
+## 6. Avklaringer, avgjort i chat 0 (28.12.2026)
 
-- Hvor prosjektrepoene bor: lokale bare-repoer i drengen, eller
-  GitHub-repoer på en Cadifai-konto via `kode15-raven-git` (gir backup og
-  innsyn, koster API-kall).
-- Backup-regime for prosjektrepoene (norm «container»: drengen definerer det
-  selv).
-- Hvilken modell og hvilke budsjettrammer i Opper for hugren.
-- Hugrens kjøretid: Zoo Code koblet direkte (godkjent unntak i norm «hugr»,
-  som `blogeditor`) eller en tynn løkke i Rust-backenden — dokumenteres i
-  repoet.
-- Journalføring av hugrens arbeid når Journalens API er klart (norm
-  «journalføring»).
-- Om `solidcraft-cli` trenger GPU for bildene (`--render-gpu`) eller om CPU
-  holder.
+Jørn ba chat 0 ta alle beslutningene. De kan gjøres om.
+
+| Avklaring | Avgjort |
+|---|---|
+| Hvor prosjektrepoene bor | Lokale bare-repoer i drengen: `data/prosjekter/<firma-id>/<prosjekt-id>.git`. Ingen API-kall per lagring, ingen nøkler til GitHub i containeren, og kundens design forlater ikke raven. Speiling til GitHub kan komme senere uten å endre modellen. |
+| Backup | `ops/backup.sh` hver natt kl. 02.40: ett age-kryptert arkiv med alle repoene i `~/cadifai-solidcraft-backup/`, 30 dager. Databasen tas av `postgres/backup-db.sh`, med samme nøkkel. Begge ligger på raven; kopi ut av maskinen følger regimet for `postgres`. |
+| Modell og rammer i Opper | `anthropic/claude-sonnet-5-5`. Høyst 200 000 tokens, 14 runder og seks minutter per jobb, to jobber samtidig, og 5 000 000 tokens per firma per måned. Settes i `compose.yaml`. |
+| Hugrens kjøretid | En tynn løkke i Rust-tjeneren (`tjener/src/hugr.rs`), ikke Zoo Code. Hugren trenger bare verktøykall, og uten code-server finnes det verken filer eller terminal å stenge av. Koblingen er dokumentert i README. |
+| Journalføring | Venter på Journalens API. Alt hugren gjør, ligger til da i tabellene `forslag` og `forbruk` og i Git. |
+| GPU for bildene | Nei. `solidcraft-cli` tegner på CPU (`SOLIDCRAFT_GPU=cpu`), målt til 140 ms for et bilde på 960 × 720 av en enkel del (én plate) i containeren. Store sammenstillinger er ikke målt. |
+| Navnet utad | Tjenesten heter «Cadifai 3D-CAD» i flaten. SolidCraft er et beskyttet navn (`LICENSE-BRAND`) og står bare i krediteringen under «Om». Repoet, drengen og adressen heter fortsatt `cadifai-solidcraft`. |
 
 ## 7. Kjent risiko (akseptert)
 

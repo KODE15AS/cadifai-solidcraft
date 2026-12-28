@@ -1,0 +1,10 @@
+.git
+.env
+secrets
+data
+handover
+test
+ops
+**/node_modules
+**/dist
+**/target

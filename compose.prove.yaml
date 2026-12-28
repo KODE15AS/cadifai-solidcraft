@@ -1,0 +1,54 @@
+# Prøveoppsettet: det samme imaget som drift, mot falsk Kontakter og
+# falsk Opper (test/falsk-*.mjs på verten) og en tom database som bare
+# lever i minnet. Rører verken drift, Kontakter, Opper eller postgres.
+#
+# Startes og stoppes av test/kjor.sh. Vertsnett, fordi den falske
+# Kontakter må ha samme adresse (127.0.0.1) for nettleseren og tjeneren.
+name: cadifai-solidcraft-prove
+services:
+  db:
+    image: postgres:18
+    container_name: cadifai-solidcraft-prove-db
+    environment:
+      POSTGRES_PASSWORD: prove
+      POSTGRES_DB: prove
+    ports:
+      - "127.0.0.1:18523:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "prove"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  tjener:
+    image: cadifai-solidcraft:latest
+    container_name: cadifai-solidcraft-prove
+    init: true
+    network_mode: host
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 18520
+      # Tom RUTR: alle slipper til (bare i prøven).
+      RUTR: ""
+      DATABASE_URL: postgres://postgres:prove@127.0.0.1:18523/prove
+      OIDC_UTSTEDER: http://127.0.0.1:18521
+      OIDC_INTERN: http://127.0.0.1:18521
+      OIDC_TILBAKE: http://127.0.0.1:18520/oidc/tilbake
+      OPPER_BASE: http://127.0.0.1:18522
+      OPPER_NOKKEL: prove-nokkel
+      HUGR_MODELL: prove/manus
+    tmpfs:
+      - /data:uid=1000,gid=1000,mode=0755,exec
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, DAC_READ_SEARCH]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18520/healthz"]
+      interval: 1s
+      timeout: 3s
+      retries: 60

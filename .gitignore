@@ -1,0 +1,6 @@
+secrets/
+data/
+.env
+target/
+node_modules/
+dist/

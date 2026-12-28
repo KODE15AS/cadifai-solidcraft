@@ -1,0 +1,86 @@
+# Cadifai SolidCraft: én container (norm «container»). Den nås på
+# https://cadifai-solidcraft.kode15.app gjennom rutr-gateway, med
+# innlogging i Kontakter. Porten på 127.0.0.1 er bare for helsesjekk:
+# alt annet enn /healthz svarer 403 derfra.
+#
+# Containeren har ikke docker.sock, ikke ~/dev og ingen nøkler til
+# GitHub. Det eneste den når utenfor seg selv, er Opper (hugren),
+# Kontakter over Øst-Vest (innloggingen) og sin egen database i postgres.
+#
+# Prøvene går ikke mot denne containeren: test/kjor.sh starter sin egen,
+# med falsk Kontakter og falsk Opper (compose.prove.yaml).
+services:
+  cadifai-solidcraft:
+    build: .
+    image: cadifai-solidcraft:latest
+    container_name: cadifai-solidcraft
+    restart: unless-stopped
+    # Tjeneren starter git, solidcraft-cli og occt-kontroll. docker-init
+    # som PID 1 henter inn dem som blir foreldreløse (norm «container»).
+    init: true
+    ports:
+      - "127.0.0.1:${CADIFAI_SOLIDCRAFT_PORT:-8520}:8520"
+    environment:
+      # Bare kall fra rutr-gateway på nettet under når flaten og API-et.
+      # Endres adressen til rutr der, må denne endres samtidig.
+      RUTR: 172.31.200.226
+      # Nettleseren går til OIDC_UTSTEDER, tjeneren til OIDC_INTERN over
+      # Øst-Vest (norm «rutr»). Offentlig klient med PKCE: ingen hemmelighet.
+      OIDC_UTSTEDER: https://kontakter.kode15.app
+      OIDC_INTERN: http://kontakter.rutr.kode15.app
+      OIDC_KLIENT: cadifai-solidcraft
+      OIDC_TILBAKE: https://cadifai-solidcraft.kode15.app/oidc/tilbake
+      RETTIGHET: cadifai-solidcraft:bruk
+      # Egen database og egen bruker i drengen postgres (norm «stack»).
+      DATABASE_VERT: postgres
+      DATABASE_NAVN: cadifai_solidcraft
+      DATABASE_BRUKER: cadifai_solidcraft
+      DATABASE_PASSORD_FIL: /hemmelig/postgres/PASS
+      # Hugren: modell og rammer (handover, avklaring 3). Takene gjelder
+      # tokens inn og ut til sammen: per jobb, og per firma per måned.
+      OPPER_BASE: "${OPPER_BASE:-https://api.opper.ai/v3/compat}"
+      OPPER_FIL: /hemmelig/opper/TOKEN-VALUE
+      HUGR_MODELL: "${HUGR_MODELL:-anthropic/claude-sonnet-5-5}"
+      HUGR_MAKS_TOKENS_JOBB: "${HUGR_MAKS_TOKENS_JOBB:-200000}"
+      HUGR_MAKS_TOKENS_MAANED: "${HUGR_MAKS_TOKENS_MAANED:-5000000}"
+      TZ: Europe/Oslo
+    volumes:
+      # Prosjektrepoene (ett bare-repo per prosjekt), arbeidstrærne til
+      # hugren, bildene og eksportene. Backup: ops/backup.sh.
+      - ./data:/data
+      # Levert av Bitvordr: cadifai-solidcraft/postgres og shared/opper.
+      # Mappene monteres, ikke filene, så en ny verdi gjelder etter en
+      # omstart. /hemmelig kan bare root åpne (Dockerfile), og tjeneren
+      # gir fra seg root når de er lest.
+      - ./secrets/postgres:/hemmelig/postgres:ro
+      - ./secrets/opper:/hemmelig/opper:ro
+    networks:
+      # Her står bare Cadifai SolidCraft og rutr-gateway. Nettet er
+      # identiteten til drengen i rutr, og veien ut til Opper. Adressen er
+      # den rutr-gateway har tildelt.
+      rutr-cadifai-solidcraft:
+        ipv4_address: 172.31.200.227
+      # Internt nett uten vei ut: bare databasen.
+      postgres-nett:
+    # Ingen nye rettigheter for det tjeneren starter, og ingen kapabiliteter
+    # utover dem som trengs for å lese /hemmelig og gi fra seg root.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, DAC_READ_SEARCH]
+    pids_limit: 512
+    mem_limit: 6g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8520/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  # Tildelt og laget av rutr-gateway (feltet nett i drengregisteret).
+  rutr-cadifai-solidcraft:
+    name: rutr-cadifai-solidcraft
+    external: true
+  postgres-nett:
+    external: true

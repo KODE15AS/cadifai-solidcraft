@@ -1,0 +1,218 @@
+/* Stilen til Cadifai 3D-CAD. Bare tokens fra Cadify-profilen
+   (public/cadify.css, fasit i raven-platform/webprofil-cadify). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--cadify-oransje);
+}
+
+/* Knappene i arbeidsflaten er tettere enn på en landingsside. */
+.cadify-btn.liten {
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.cadify-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.cadify-btn:focus-visible,
+.ikonknapp:focus-visible,
+.lenkeknapp:focus-visible {
+  outline: 2px solid var(--cadify-oransje);
+  outline-offset: 2px;
+}
+
+.cadify-btn-noytral {
+  background: transparent;
+  color: var(--cadify-slate);
+  border: 1px solid var(--cadify-linje);
+}
+.cadify-btn-noytral:hover:not(:disabled) {
+  background: var(--cadify-flate);
+}
+
+.ikonknapp {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: var(--cadify-slate);
+  border-radius: var(--cadify-radius-knapp);
+  cursor: pointer;
+}
+.ikonknapp:hover {
+  background: var(--cadify-flate);
+  color: var(--cadify-navy);
+}
+
+.lenkeknapp {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--cadify-oransje);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.lenkeknapp:hover {
+  text-decoration: underline;
+}
+.lenkeknapp:disabled {
+  color: var(--cadify-blaagraa);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.felt {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--cadify-linje);
+  border-radius: var(--cadify-radius-knapp);
+  background: var(--cadify-hvit);
+}
+.felt:focus {
+  outline: 2px solid var(--cadify-oransje);
+  outline-offset: -1px;
+  border-color: var(--cadify-oransje);
+}
+
+.ledetekst {
+  display: block;
+  font-family: var(--cadify-font-heading);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--cadify-blaagraa);
+  margin-bottom: 6px;
+}
+
+.dempet {
+  color: var(--cadify-blaagraa);
+}
+
+.liten-tekst {
+  font-size: 13px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+/* Tilstand: prikken står alltid sammen med en tekst som sier det samme. */
+.tilstand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.merke {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--cadify-radius-kort);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  background: var(--cadify-flate);
+  color: var(--cadify-slate);
+  border: 1px solid var(--cadify-linje);
+}
+
+.varsel {
+  border: 1px solid var(--cadify-linje);
+  border-left: 4px solid var(--cadify-gul);
+  border-radius: var(--cadify-radius-kort);
+  background: var(--cadify-flate);
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.varsel.feil {
+  border-left-color: var(--cadify-roed);
+}
+.varsel.ok {
+  border-left-color: var(--cadify-groenn);
+}
+
+.rad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.snurr {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--cadify-linje);
+  border-top-color: var(--cadify-oransje);
+  border-radius: 50%;
+  animation: snurr 0.8s linear infinite;
+  display: inline-block;
+  flex: none;
+}
+@keyframes snurr {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+table.tabell {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.tabell th {
+  text-align: left;
+  font-family: var(--cadify-font-heading);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--cadify-blaagraa);
+  font-weight: 700;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cadify-linje);
+}
+table.tabell td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cadify-linje);
+  vertical-align: top;
+}
+table.tabell td.tall,
+table.tabell th.tall {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

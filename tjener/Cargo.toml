@@ -1,0 +1,33 @@
+[package]
+name = "cadifai-solidcraft"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: designfila leses og sammenlignes i den rekkefølgen
+# SolidCraft skrev den.
+serde_json = { version = "1", features = ["preserve_order"] }
+# rustls: ingen openssl i imaget.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# precompressed_br: WASM-pakken ligger ferdig komprimert ved siden av fila.
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+# Innloggingen gjennom Kontakter: PKCE, tilfeldige id-er for øktene og
+# signaturen på ID-tokenet (ES256), som hentes over Øst-Vest.
+rand = "0.9"
+sha2 = "0.10"
+p256 = { version = "0.13", features = ["ecdsa"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+# Bare for å gi fra seg root etter at hemmelighetene er lest.
+libc = "0.2"
+# Prosjektregisteret og forbruksloggen. Ingen TLS: postgres-nett er
+# internt, og drengen postgres har ingen port utenfor det.
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "uuid", "json", "derive"] }
+
+[profile.release]
+strip = true

@@ -1,0 +1,350 @@
+/*
+ * Cadify designtokens og basiskomponenter for web.
+ * Fasit: KODE15AS/raven-platform → webprofil-cadify/cadify.css
+ * Kilde: Cadify webprofil (PDF) + cadify.no. Font: Montserrat.
+ * Kopi av KODE15-komponentsettet, med Cadify-tokens og skarpe hjørner.
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap');
+
+:root {
+  /* Farger — Cadify webprofil (PDF) + cadify.no */
+  --cadify-oransje:      #F05025; /* logo / primæraksent (PDF) */
+  --cadify-gradient-fra: #EF5F24; /* gradientstart, ikon (PDF) */
+  --cadify-gradient-til: #EC2926; /* gradientslutt, rød (PDF) */
+  --cadify-slate:        #3E4958; /* web mørk: brødtekst (PDF «Web») */
+  --cadify-navy:         #00102E; /* overskrifter, mørke seksjoner (cadify.no) */
+  --cadify-blaagraa:     #6D7685; /* nøytral: inaktive faner, bunnlinjer (cadify.no) */
+  --cadify-flate:        #F4F5F7; /* alternative flater (cadify.no) */
+  --cadify-linje:        #DBDBDB; /* rammer og delelinjer (PDF «Sub») */
+  --cadify-hvit:         #FFFFFF; /* kort */
+  --cadify-bg:           #FFFFFF; /* sidebakgrunn (cadify.no er hvit) */
+  --cadify-tekst:        #3E4958; /* brødtekst i tette innholdsflater (= slate) */
+
+  /* Farger med fast betydning (Jørn 24.11.2026). Bruk dem ikke til pynt. */
+  --cadify-indigo:       #252159; /* konfiguratorparametre: det sluttbrukeren velger */
+  --cadify-signalgul:    #FFFF00; /* gjeldende verdi («Yellow Brick Road») */
+  --cadify-valgbar:      #FFFFA6; /* kan velges: en verdi i YBR-lista som ikke er valgt (Jørn 27.11.2026) */
+  --cadify-groenn:       #1E9E5A; /* tilstand: i orden */
+  --cadify-gul:          #F5B700; /* tilstand: arbeid pågår, eller venter */
+  --cadify-roed:         #C8102E; /* tilstand: mangler, stoppet eller feil */
+
+  /* Gradient — del av profilen, brukes sparsomt (logo/ikon/aksent) */
+  --cadify-gradient: linear-gradient(90deg, var(--cadify-gradient-fra), var(--cadify-gradient-til));
+
+  /* Typografi */
+  --cadify-font-heading: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --cadify-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Form — skarpe hjørner (i motsetning til KODE15s pilleform) */
+  --cadify-radius-kort: 4px;
+  --cadify-radius-knapp: 4px;
+}
+
+/* --- Basis --- */
+
+.cadify-page {
+  background: var(--cadify-bg);
+  color: var(--cadify-slate);
+  font-family: var(--cadify-font-body);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cadify-page h1, .cadify-page h2, .cadify-page h3 {
+  font-family: var(--cadify-font-heading);
+  font-weight: 700;
+  color: var(--cadify-navy);
+  line-height: 1.2;
+}
+
+/* Kicker: liten uppercase-etikett over titler */
+.cadify-kicker {
+  font-family: var(--cadify-font-heading);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--cadify-oransje);
+}
+
+/* --- Topplinje --- */
+
+.cadify-header {
+  background: var(--cadify-hvit);
+  color: var(--cadify-navy);
+  border-bottom: 1px solid var(--cadify-linje);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cadify-header .cadify-logo { height: 40px; width: auto; display: block; }
+
+/* --- Kort --- */
+
+.cadify-card {
+  background: var(--cadify-hvit);
+  border: 1px solid var(--cadify-linje);
+  border-radius: var(--cadify-radius-kort);
+  padding: 20px 24px;
+}
+
+.cadify-card .cadify-nummer {
+  font-family: var(--cadify-font-heading);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--cadify-oransje);
+}
+
+/* --- Nummererte ruter: lenkekort i grid --- */
+
+.cadify-ruter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 20px;
+}
+
+.cadify-rute {
+  display: block;
+  background: var(--cadify-hvit);
+  border: 1px solid var(--cadify-linje);
+  border-radius: var(--cadify-radius-kort);
+  padding: 20px 24px;
+  text-decoration: none;
+  color: inherit;
+  transition: 0.25s;
+}
+
+.cadify-rute .cadify-nummer {
+  display: block;
+  font-family: var(--cadify-font-heading);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--cadify-oransje);
+  margin-bottom: 14px;
+  transition: color 0.25s;
+}
+
+.cadify-rute h3 { margin: 0 0 8px; transition: color 0.25s; }
+.cadify-rute p { margin: 0; transition: color 0.25s; }
+
+/* Ved hover fylles ruten med oransje, all tekst blir hvit, ruten løftes 4px */
+.cadify-rute:hover {
+  transform: translateY(-4px);
+  background: var(--cadify-oransje);
+  border-color: var(--cadify-oransje);
+  box-shadow: 0 10px 30px rgba(62, 73, 88, 0.18);
+}
+
+.cadify-rute:hover h3,
+.cadify-rute:hover p,
+.cadify-rute:hover .cadify-nummer {
+  color: var(--cadify-hvit);
+}
+
+/* --- Knapper (skarpe hjørner) --- */
+
+.cadify-btn {
+  display: inline-block;
+  border-radius: var(--cadify-radius-knapp);
+  padding: 12px 26px;
+  font-family: var(--cadify-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+}
+
+.cadify-btn-primary {
+  background: var(--cadify-oransje);
+  color: var(--cadify-hvit);
+}
+.cadify-btn-primary:hover { filter: brightness(0.95); }
+
+.cadify-btn-secondary {
+  background: transparent;
+  color: var(--cadify-oransje);
+  border: 1px solid var(--cadify-oransje);
+}
+.cadify-btn-secondary:hover { background: var(--cadify-flate); }
+
+.cadify-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* --- Gradient-aksent (del av profilen, brukes sparsomt) --- */
+
+.cadify-gradient {
+  background: var(--cadify-gradient);
+  color: var(--cadify-hvit);
+}
+
+/* --- Footer (mørk, som cadify.no) --- */
+
+.cadify-footer {
+  background: var(--cadify-slate);
+  color: var(--cadify-hvit);
+  padding: 28px 24px;
+}
+
+.cadify-footer-bottom {
+  background: var(--cadify-navy);
+  color: var(--cadify-hvit);
+  padding: 8px 24px;
+  font-size: 12px;
+}
+
+/* --- Fane-seksjon: tabs med innholdspanel (samme mønster som KODE15) ---
+   Krever cadify-tabs.js for bytte. Ingen globale ID-er nødvendig. */
+
+.cadify-tab-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+
+.cadify-tab-btn {
+  font-family: var(--cadify-font-heading);
+  text-align: left;
+  background: var(--cadify-blaagraa);
+  color: var(--cadify-hvit);
+  border: 1px solid var(--cadify-linje);
+  border-bottom: none;
+  border-radius: var(--cadify-radius-kort) var(--cadify-radius-kort) 0 0;
+  padding: 20px 18px 18px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.cadify-tab-btn .cadify-tab-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.cadify-tab-btn .cadify-tab-sub {
+  display: block;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+/* Aktiv fane: hvit, smelter sammen med panelet (–1px overlapp skjuler sømmen) */
+.cadify-tab-btn.active {
+  background: var(--cadify-hvit);
+  color: var(--cadify-navy);
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 1;
+}
+
+.cadify-tab-btn:focus-visible {
+  outline: 2px solid var(--cadify-oransje);
+  outline-offset: 2px;
+}
+
+.cadify-tab-panel {
+  display: none;
+  background: var(--cadify-hvit);
+  border: 1px solid var(--cadify-linje);
+  border-top: none;
+  border-radius: 0 0 var(--cadify-radius-kort) var(--cadify-radius-kort);
+  padding: 32px;
+}
+
+.cadify-tab-panel.active {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.cadify-tab-panel img {
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+  border-radius: var(--cadify-radius-kort);
+  display: block;
+}
+
+.cadify-tab-panel h3 { margin: 0 0 12px; font-size: 24px; }
+.cadify-tab-panel p { margin: 0 0 12px; color: var(--cadify-tekst); }
+.cadify-tab-panel .cadify-btn { margin-top: 12px; }
+
+/* Mobil (F14): faner stables, kompakt høyde, innholdet følger under */
+@media (max-width: 600px) {
+  .cadify-tab-buttons { grid-auto-flow: row; gap: 4px; }
+
+  .cadify-tab-btn {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border: 1px solid var(--cadify-linje);
+    border-radius: var(--cadify-radius-kort);
+    padding: 10px 14px;
+  }
+  .cadify-tab-btn .cadify-tab-title { margin-bottom: 0; }
+  .cadify-tab-btn.active {
+    margin-bottom: 0;
+    border-left: 4px solid var(--cadify-oransje);
+  }
+
+  .cadify-tab-panels { margin-top: 10px; }
+  .cadify-tab-panel { border-top: 1px solid var(--cadify-linje); border-radius: var(--cadify-radius-kort); padding: 22px 18px; }
+  .cadify-tab-panel.active { display: block; }
+  .cadify-tab-panel img { height: auto; margin-bottom: 20px; }
+}
+
+/* --- Farger med fast betydning (Jørn 24.11.2026) ---
+ * Indigo er konfiguratorparametre, oransje er interne parametre,
+ * signalgult er den gjeldende verdien, lysegult er en verdi som kan
+ * velges, og grønt, gult og rødt er tilstand. Se cadify-profil.md, «Farger med fast betydning». */
+
+/* Parametre: fylt flate med hvit tekst, på en celle eller et merke */
+.cadify-konfigurator { background: var(--cadify-indigo); color: var(--cadify-hvit); }
+.cadify-intern { background: var(--cadify-oransje); color: var(--cadify-hvit); }
+
+/* Lite merke med navnet på en parameter, brukt sammen med en av de to over */
+.cadify-merke {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--cadify-radius-kort);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Gjeldende verdi («Yellow Brick Road»): raden eller cellen som viser
+ * det som er valgt akkurat nå */
+.cadify-gjeldende {
+  background: var(--cadify-signalgul);
+  color: var(--cadify-navy);
+  font-weight: 700;
+}
+
+/* Kan velges («YBR-liste», Jørn 27.11.2026): en verdi som står i lista
+ * over det som kan velges, men som ikke er den som gjelder nå */
+.cadify-valgbar {
+  background: var(--cadify-valgbar);
+  color: var(--cadify-navy);
+}
+
+/* Tilstand: en prikk, alltid sammen med en tekst som sier det samme */
+.cadify-prikk {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cadify-blaagraa);
+  vertical-align: baseline;
+}
+.cadify-prikk-groenn { background: var(--cadify-groenn); }
+.cadify-prikk-gul { background: var(--cadify-gul); }
+.cadify-prikk-roed { background: var(--cadify-roed); }
