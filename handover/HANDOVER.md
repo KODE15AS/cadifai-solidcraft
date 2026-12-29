@@ -1,9 +1,10 @@
-# Cadifai SolidCraft — Handover 0 (etappe 1)
+# Cadifai SolidCraft — spesifikasjon og etappeplan
 
 Levende spesifikasjon etter norm «handover»: hvert punkt krysses av når det
 er levert. Kilden er Jørns versjon 28.12.2026
 ([docx](./2026-12-28%20Cadifai%20SolidCraft%20Handover%200.docx)); dette
-dokumentet er fasiten herfra.
+dokumentet er fasiten herfra. Etappe 1 er bygget og i drift. Etappe 2 er
+besluttet 29.12.2026 og står under [Etappeplan](#5-etappeplan).
 
 Planleggingsdokument for en ny drengr: Cadifai SolidCraft, en ferdig
 konfigurert web-tjeneste (SaaS) for parametrisk 3D-CAD med AI-agenter og
@@ -22,6 +23,9 @@ assisterende hugr på serveren, som leverer forslag som git-grener kunden
 godtar eller forkaster.
 
 ## 2. Beslutninger (låst 28.12.2026)
+
+Etappe 2 endrer beslutning 4: agenten arbeider i den åpne fanen, og hugren
+bygges på Zoo Code (beslutning E3 og E4 under etappe 2). Resten står.
 
 | # | Beslutning |
 |---|---|
@@ -98,9 +102,11 @@ er en lukket skytjeneste, men er normens modellbroker.
 
 ### Etappe 1 — én kunde, ett prosjekt, revisjoner og ett agentforslag
 
-Status 28.12.2026 (chat 0): bygget, prøvd og i drift på
-`https://cadifai-solidcraft.kode15.app`. Tre ting venter på Jørn, se
-[tilstanden etter chat 0](./2026-12-28-handover-0-til-1.md).
+Status 29.12.2026: bygget, prøvd og i drift på
+`https://cadifai-solidcraft.kode15.app`. De tre tingene som ventet på
+Jørn etter chat 0, er gjort
+([tilstanden etter chat 0](./2026-12-28-handover-0-til-1.md)). TEST-punktet
+er delvis gjort, se [tilstanden etter chat 1](./2026-12-29-handover-1-til-2.md).
 
 - [x] Repo og drengr `cadifai-solidcraft` opprettet (norm «bestilling» for
       repo), AGENTS.md og handover/ fra dag én.
@@ -111,10 +117,11 @@ Status 28.12.2026 (chat 0): bygget, prøvd og i drift på
       Brotli 11 (82 MB med 9).
 - [x] Drengregister-oppføring og rute i `rutr-gateway` (commit `5200a3c`
       der); A-post i `deploi-dns` (commit `a3d9749` der).
-- [ ] Kontakter:
+- [x] Kontakter:
   - [x] rettighet `cadifai-solidcraft:bruk` og offentlig klient registrert
         (`--av cadifai-solidcraft`);
-  - [ ] super admin legger rettigheten i en rolle (**venter på Jørn**);
+  - [x] super admin har lagt rettigheten i rollen «Super admin»
+        (29.12.2026);
   - [x] drengen i `brukes_av` for OIDC-ruten.
 - [x] Prosjektliste per firma; nytt prosjekt oppretter git-repo.
 - [x] Innebygd editor med lagre-til-git, revisjonsliste, åpne revisjon og
@@ -124,18 +131,98 @@ Status 28.12.2026 (chat 0): bygget, prøvd og i drift på
       `endre_parameter`, `lag_variant`, `bilde`, `eksporter_step`).
 - [ ] Ett hugr-forslag ende til ende: worktree + hugr (drengens MCP + Opper)
       → gren → godta/forkast. Bygget, og prøvd ende til ende mot falsk
-      Opper. **Ikke prøvd mot Opper selv:** `shared/opper` er bestilt i
-      Bitvordr, og leveringen venter på Jørn.
+      Opper. Mot Opper selv har Jørn kjørt tre jobber 29.12.2026: hugren
+      leste designet og svarte, men ingen av dem endret noe, så «Godta»
+      er ikke prøvd i drift.
 - [x] Forbrukslogg per firma i postgres.
 - [x] OCCT-kontroll av STEP-eksport (OpenCascade 7.8).
 - [ ] **TEST:** Jørn logger inn med passkey, lager en del, lagrer tre
       revisjoner, ser diff, ruller tilbake, ber agenten om en variant og
-      godtar den — alt synlig i git.
+      godtar den — alt synlig i git. Gjort 29.12.2026: innlogging, en del
+      og tre revisjoner (synlige i git). Ikke sett: diff, tilbakestilling
+      og en godtatt variant.
+
+### Etappe 2 — hugren i samtale ved siden av editoren, som i Blogeditor
+
+Besluttet 29.12.2026. Bakgrunnen, prøvene som er gjort, og alt chat 2
+trenger for å bygge, står i
+[handover 1 → 2](./2026-12-29-handover-1-til-2.md).
+
+**Beslutninger**
+
+| # | Beslutning | Hvem |
+|---|---|---|
+| E1 | Flaten bygges som i `blogeditor`: samtalen med agenten til venstre (en tredjedel, skillet kan dras) og editoren til høyre. | Jørn |
+| E2 | Grafisk profil er Cadify web-profil (`--cadify-*`, `raven-platform/webprofil-cadify`), også i samtalen. Ingenting av KODE15-profilen til Blogeditor følger med (norm «web-profil»). | Jørn |
+| E3 | Hugren bygges på Zoo Code i code-server, som i `blogeditor` og etter norm «hugr». Det erstatter løkka i `tjener/src/hugr.rs` og avklaringen «Hugrens kjøretid» i kapittel 6. | Jørn |
+| E4 | Agenten arbeider i kundens åpne fane, med de samme kommandoene og den samme angrehistorikken som kunden. «Lagre» er fortsatt kundens knapp. Det erstatter siste setning i beslutning 4. | Jørn |
+| E5 | Agentene er moduser med hver sin regelfil, som i `blogeditor`: SolidCrafts egne veiledninger for agenter, og noen egne. Fasiten er `hugr/agenter.json` og `hugr/regler/`. | Jørn |
+| E6 | Samtalene lagres som i `blogeditor`, og i tillegg per kontakt. Alle i firmaet med tilgang til prosjektet kan lese samtalene som gjelder det. | Jørn |
+| E7 | Én nøkkel til Opper, den drengen har. Forbruket logges per firma. Ingenting settes opp per kunde: en ny kunde er et firma i Kontakter, som i dag. | Jørn |
+| E8 | Hver innlogget kontakt får sin egen code-server, som egen systembruker, med nettet stengt mot alt annet enn tjeneren. Én container, som før (beslutning 9). | Chat 1, etter prøven Jørn ba om |
+
+**Punktene**
+
+Kjøretiden
+
+- [ ] code-server og Zoo Code i imaget, pinnet til samme utgaver som
+      `blogeditor`, med det blanke UI-et i Cadify-profilen.
+- [ ] Én code-server per innlogget kontakt, som egen systembruker, startet
+      ved innlogging og stoppet når kontakten har gått.
+      `test/okt-prove/prov.sh` er prøven på skillet, og den flyttes over
+      til det ekte imaget.
+- [ ] Nettet stengt for øktbrukerne unntatt tjeneren, og `compose.yaml`
+      med rettighetene og rammene det krever.
+- [ ] `/ide/` sendt videre til kontaktens egen code-server, bak økten fra
+      Kontakter.
+- [ ] Veien til Opper gjennom tjeneren (`/intern/opper`), som legger på
+      nøkkelen, logger forbruket på firma, person og prosjekt og håndhever
+      rammene.
+
+Agentene
+
+- [ ] `hugr/agenter.json` og `hugr/regler/felles/` og
+      `hugr/regler/<modus>/`. SolidCrafts veiledninger hentes fra den
+      pinnede CLI-en når imaget bygges.
+- [ ] Modusene til Zoo Code lages av fasiten. Hver har bare gruppen `mcp`,
+      og de innebygde modusene er skrevet over med tomme.
+- [ ] MCP-verktøyene for modellering, med de samme navnene som
+      SolidCrafts egen MCP-tjener, og bare kommandofamiliene som er
+      sluppet gjennom.
+- [ ] Broen fra verktøyene til den åpne fanen, ett angresteg per kall.
+- [ ] Agenten kan spørre kunden, og husker samtalen.
+
+Flaten
+
+- [ ] Samtalen til venstre og editoren til høyre, med skille som kan dras.
+- [ ] Valg av agent over skrivefeltet, med Dirigent som standard.
+- [ ] Lista over samtaler: egne, og de andre i firmaet har hatt om
+      prosjektet (bare lesing).
+
+Samtalene
+
+- [ ] Ett lager per kontakt, og et register i Postgres med firma, kontakt,
+      prosjekt, tid, tokens og kostnad.
+- [ ] Samtalene med i nattbackupen.
+
+Avslutning
+
+- [ ] Løkka i `hugr.rs` og det gamle hugr-panelet er tatt ut, eller
+      beholdt for varianter på en gren (avgjøres med Jørn).
+- [ ] `docs/erfaringsoverforing.md` med samme nummer på tilpasningene som
+      i `blogeditor`, og README og AGENTS.md oppdatert.
+- [ ] `test/kjor.sh` dekker samtalen, verktøyene og skillet.
+- [ ] **TEST:** Jørn åpner et prosjekt med en plate og ber agenten knekke
+      den til en L. Agenten spør om det den ikke vet (kant, høyde,
+      K-faktor), gjør knekken mens Jørn ser på, Jørn angrer og gjør om, og
+      lagrer. En kollega i samme firma ser samtalen. Forbruket står på
+      firmaet.
 
 ### Senere etapper (ikke planlagt i detalj)
 
-- Agentstyring av åpen fane (bro via WebSocket med fast kommandoliste).
 - Flerbruker-samarbeid.
+- Modusen «Fra tegning» (SolidCrafts `conjure`).
+- Jobber som går uten at kunden har et vindu åpent.
 - Eget Cadifai-domene og egen innloggingsprofil.
 - QCAD / 2D-tegninger.
 - Fakturering ut fra forbruksloggen.
@@ -149,7 +236,7 @@ Jørn ba chat 0 ta alle beslutningene. De kan gjøres om.
 | Hvor prosjektrepoene bor | Lokale bare-repoer i drengen: `data/prosjekter/<firma-id>/<prosjekt-id>.git`. Ingen API-kall per lagring, ingen nøkler til GitHub i containeren, og kundens design forlater ikke raven. Speiling til GitHub kan komme senere uten å endre modellen. |
 | Backup | `ops/backup.sh` hver natt kl. 02.40: ett age-kryptert arkiv med alle repoene i `~/cadifai-solidcraft-backup/`, 30 dager. Databasen tas av `postgres/backup-db.sh`, med samme nøkkel. Begge ligger på raven; kopi ut av maskinen følger regimet for `postgres`. |
 | Modell og rammer i Opper | `anthropic/claude-sonnet-5-5`. Høyst 200 000 tokens, 14 runder og seks minutter per jobb, to jobber samtidig, og 5 000 000 tokens per firma per måned. Settes i `compose.yaml`. |
-| Hugrens kjøretid | En tynn løkke i Rust-tjeneren (`tjener/src/hugr.rs`), ikke Zoo Code. Hugren trenger bare verktøykall, og uten code-server finnes det verken filer eller terminal å stenge av. Koblingen er dokumentert i README. |
+| Hugrens kjøretid | En tynn løkke i Rust-tjeneren (`tjener/src/hugr.rs`), ikke Zoo Code. Hugren trenger bare verktøykall, og uten code-server finnes det verken filer eller terminal å stenge av. Koblingen er dokumentert i README. **Erstattes i etappe 2** (beslutning E3). |
 | Journalføring | Venter på Journalens API. Alt hugren gjør, ligger til da i tabellene `forslag` og `forbruk` og i Git. |
 | GPU for bildene | Nei. `solidcraft-cli` tegner på CPU (`SOLIDCRAFT_GPU=cpu`), målt til 140 ms for et bilde på 960 × 720 av en enkel del (én plate) i containeren. Store sammenstillinger er ikke målt. |
 | Navnet utad | Tjenesten heter «Cadifai 3D-CAD» i flaten. SolidCraft er et beskyttet navn (`LICENSE-BRAND`) og står bare i krediteringen under «Om». Repoet, drengen og adressen heter fortsatt `cadifai-solidcraft`. |

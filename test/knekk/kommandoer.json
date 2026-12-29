@@ -1,0 +1,6 @@
+{"commands":[
+ {"command": "sheet.manage_rules", "params": {"name": "Plate3", "thickness": "3 mm", "k_factor": 0.44, "bend_radius": "3 mm", "active": true}},
+ {"command": "sheet.convert", "params": {"body": "Body1", "face": [0, -6.5, -6], "rule": "Plate3"}},
+ {"command": "parameters.add", "params": {"name": "flenshoyde", "expression": "25 mm"}},
+ {"command": "sheet.flange", "params": {"type": "edge", "edges": [[0, -6.5, 18]], "height": "flenshoyde", "angle": "90 deg", "name": "Knekk"}}
+]}
