@@ -34,8 +34,8 @@ uten_advarsler() {
 ledd "tjeneren: cargo test" bash -c 'cd tjener && cargo test -q'
 ledd "tjeneren: ingen advarsler" uten_advarsler
 ledd "flaten: svelte-check" bash -c 'cd flate && npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings'
-ledd "skriptene: bash -n" bash -c 'for f in sjekk.sh test/kjor.sh ops/*.sh; do bash -n "$f" || exit 1; done'
-ledd "skriptene: node --check" bash -c 'for f in test/*.mjs; do node --check "$f" || exit 1; done'
+ledd "skriptene: bash -n" bash -c 'for f in sjekk.sh test/kjor.sh test/okt-prove/prov.sh ops/*.sh; do bash -n "$f" || exit 1; done'
+ledd "skriptene: node --check" bash -c 'for f in test/*.mjs hugr/oppstart-extension/*.js; do node --check "$f" || exit 1; done'
 ledd "oppsettet: compose" bash -c 'docker compose config -q && docker compose -f compose.prove.yaml config -q'
 
 if [ "$rod" = 0 ]; then

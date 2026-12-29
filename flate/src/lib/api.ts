@@ -17,7 +17,7 @@ export interface Meg {
   firmaer: Firma[]
   okt_sekunder: number
   solidcraft: { versjon: string; sti: string }
-  hugr: { klar: boolean; modell: string; tokens_brukt: number; tokens_tak: number }
+  hugr: { klar: boolean; modell: string; modeller: string[]; tokens_brukt: number; tokens_tak: number }
 }
 export interface Prosjekt {
   id: string
@@ -87,6 +87,25 @@ export interface Forslag {
   ferdig: string | null
   avgjort: string | null
   flettet: string | null
+}
+export interface Samtale {
+  id: string
+  kontakt: string
+  kontakt_navn: string
+  tittel: string
+  startet: string
+  sist_brukt: string
+  tokens: number
+  kostnad_usd: number | null
+  min: boolean
+  vises: boolean
+}
+export interface Samtaleinnslag {
+  ts: number
+  hvem: 'kunde' | 'agent' | 'oppdrag'
+  slag: 'tekst' | 'verktoy'
+  agent: string
+  tekst: string
 }
 export interface Eksport {
   id: string

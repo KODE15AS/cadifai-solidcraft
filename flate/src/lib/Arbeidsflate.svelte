@@ -1,10 +1,11 @@
 <script lang="ts">
-  // Arbeidsflaten til ett prosjekt: editoren i en ramme, og panelene for
-  // revisjoner, hugren og eksport ved siden av. Designet eies av tjeneren
+  // Arbeidsflaten til ett prosjekt: samtalen med agentene til venstre,
+  // editoren i en ramme, og panelene for revisjoner, forslag og eksport. Designet eies av tjeneren
   // (Git). Editoren får det med `document.import` og gir det fra seg med
   // `document.export`.
   import { onMount } from 'svelte'
   import { api, ApiFeil, apiTekst, feiltekst, type Forslag, type Prosjekt, type Revisjon, visFeil } from './api'
+  import { merkBruk, startBro } from './bro'
   import { Editor } from './editor'
   import { tid } from './format'
   import { okt, si, vakt } from './tilstand.svelte'
@@ -14,6 +15,7 @@
   import Hugr from './Hugr.svelte'
   import Ikon from './Ikon.svelte'
   import Revisjoner from './Revisjoner.svelte'
+  import Samtale from './Samtale.svelte'
 
   let { id, om }: { id: string; om: () => void } = $props()
 
@@ -37,7 +39,7 @@
   let melding = $state('')
   let lagrer = $state(false)
   let opptatt = $state('')
-  let panel = $state<Panel | null>(innerWidth >= 1100 ? 'revisjoner' : null)
+  let panel = $state<Panel | null>(null)
   let diff = $state<{ fra: string; til: string; forslag?: Forslag } | null>(null)
   let ulagretValg = $state<((v: 'lagre' | 'forkast' | 'avbryt') => void) | null>(null)
   let konflikt = $state(false)
@@ -46,6 +48,68 @@
   /** Teller opp når forslagene eller eksportene er endret herfra, så panelene henter på nytt. */
   let forslagEndret = $state(0)
   let eksportEndret = $state(0)
+
+  // --- Samtalen til venstre ---
+  // Skillet kan dras, og bredden huskes i nettleseren. Dobbeltklikk
+  // setter den tilbake.
+  const BREDDE = 'cadifai-samtalebredde'
+  const SKJULT = 'cadifai-skjul-samtale'
+  const STANDARD = 0.3
+  let bredde = $state(Math.max(0.18, Math.min(Number(localStorage.getItem(BREDDE)) || STANDARD, 0.6)))
+  let visSamtale = $state(innerWidth >= 900 && localStorage.getItem(SKJULT) !== 'ja')
+  // Samtalen blir stående når den skjules: uten vindu stopper agenten.
+  // svelte-ignore state_referenced_locally
+  let harSamtale = $state(visSamtale)
+  let startnr = $state(0)
+  let kropp = $state<HTMLElement>()
+  let drar = $state(false)
+  /** Det siste i angrehistorikken er gjort av en agent. */
+  let agentSist = $state(false)
+
+  function byttSamtale() {
+    visSamtale = !visSamtale
+    if (visSamtale) harSamtale = true
+    localStorage.setItem(SKJULT, visSamtale ? 'nei' : 'ja')
+  }
+
+  function settBredde(b: number) {
+    bredde = Math.max(0.18, Math.min(b, 0.6))
+    localStorage.setItem(BREDDE, String(bredde))
+  }
+
+  function startDra(e: PointerEvent & { currentTarget: HTMLElement }) {
+    e.preventDefault()
+    const el = e.currentTarget
+    const hele = kropp!.getBoundingClientRect().width
+    const [x, start] = [e.clientX, bredde]
+    el.setPointerCapture(e.pointerId)
+    drar = true
+    const flytt = (ev: PointerEvent) => settBredde(start + (ev.clientX - x) / hele)
+    const slipp = () => {
+      el.removeEventListener('pointermove', flytt)
+      el.removeEventListener('lostpointercapture', slipp)
+      drar = false
+    }
+    el.addEventListener('pointermove', flytt)
+    el.addEventListener('lostpointercapture', slipp)
+  }
+
+  function skilletast(e: KeyboardEvent) {
+    const steg = e.key === 'ArrowLeft' ? -0.02 : e.key === 'ArrowRight' ? 0.02 : 0
+    if (!steg) return
+    e.preventDefault()
+    settBredde(bredde + steg)
+  }
+
+  async function angreAgent() {
+    if (!editor || opptatt || lagrer) return
+    try {
+      await editor.angreAgent()
+      agentSist = await editor.sistAvAgent()
+    } catch (e) {
+      visFeil(e)
+    }
+  }
 
   const meg = $derived(okt.meg!)
   const ulagret = $derived(!!editor && vist.slag !== 'forslag' && tall !== lagretTall)
@@ -83,6 +147,22 @@
   onMount(() => {
     let levende = true
     let slippLagre = () => {}
+    let slippBruk = () => {}
+    const stoppBro = startBro(id, {
+      editor: () => editor,
+      sperre: () =>
+        vist.slag === 'forslag'
+          ? 'Kunden ser på et forslag, ikke på designet sitt. Ingenting er gjort. Be kunden godta det eller gå tilbake til sitt design.'
+          : opptatt || lagrer
+            ? 'Editoren er opptatt med å lagre eller åpne en revisjon. Ingenting er gjort. Prøv igjen.'
+            : '',
+      utfort: async () => {
+        agentSist = (await editor?.sistAvAgent().catch(() => false)) ?? false
+      },
+      borte: () => {
+        if (harSamtale) startnr++
+      },
+    })
     ;(async () => {
       try {
         const svar = await api<{ prosjekt: Prosjekt; hode: string | null }>(`/api/prosjekter/${id}`)
@@ -113,6 +193,7 @@
           lagretTall = tall = await ed.importer(tomt.text, prosjekt.navn)
         }
         slippLagre = ed.lyttEtterLagre(() => lagre())
+        slippBruk = ed.lyttEtterBruk(merkBruk)
         editor = ed
       } catch (e) {
         if (levende) last.feil = feiltekst(e)
@@ -135,6 +216,8 @@
       levende = false
       vakt.spor = null
       slippLagre()
+      slippBruk()
+      stoppBro()
       removeEventListener('beforeunload', forlat)
       removeEventListener('keydown', tast)
     }
@@ -146,7 +229,9 @@
     if (!ed) return
     const klokke = setInterval(async () => {
       try {
-        tall = await ed.revisjon()
+        const ny = await ed.revisjon()
+        if (ny !== tall) agentSist = await ed.sistAvAgent()
+        tall = ny
       } catch {
         /* editoren svarer ikke akkurat nå */
       }
@@ -330,6 +415,9 @@
         {/if}
       </div>
       <span class="tilstand" aria-live="polite"><span class="cadify-prikk {tilstand.prikk}"></span>{tilstand.tekst}</span>
+      {#if agentSist && vist.slag !== 'forslag'}
+        <button class="lenkeknapp" onclick={angreAgent} title="Tar bort alt det siste kallet fra agenten endret" data-test="angre-agent">Angre agentens siste endring</button>
+      {/if}
       <div class="fyll"></div>
       <input
         class="felt melding"
@@ -343,9 +431,10 @@
       <button class="cadify-btn cadify-btn-primary liten" disabled={!kanLagre} onclick={() => lagre()} title="Lagre som ny revisjon (Ctrl+S)">
         <Ikon navn="lagre" storrelse={16} />Lagre
       </button>
+      <button class={['samtaleknapp', visSamtale && 'paa']} aria-pressed={visSamtale} onclick={byttSamtale}><Ikon navn="hugr" storrelse={16} />Agenter</button>
       <div class="faner" role="tablist" aria-label="Paneler">
         <button role="tab" aria-selected={panel === 'revisjoner'} onclick={() => velg('revisjoner')}><Ikon navn="historikk" storrelse={16} />Revisjoner{#if revisjoner.length}<span class="antall">{revisjoner.length}</span>{/if}</button>
-        <button role="tab" aria-selected={panel === 'hugr'} onclick={() => velg('hugr')}><Ikon navn="hugr" storrelse={16} />Hugr</button>
+        <button role="tab" aria-selected={panel === 'hugr'} onclick={() => velg('hugr')}><Ikon navn="diff" storrelse={16} />Forslag</button>
         <button role="tab" aria-selected={panel === 'eksport'} onclick={() => velg('eksport')}><Ikon navn="eksport" storrelse={16} />Eksport</button>
       </div>
       <button class="ikonknapp" title="Om Cadifai 3D-CAD" aria-label="Om Cadifai 3D-CAD" onclick={om}><Ikon navn="info" /></button>
@@ -373,7 +462,26 @@
       </div>
     {/if}
 
-    <div class="kropp">
+    <div class={['kropp', drar && 'drar']} bind:this={kropp}>
+      {#if harSamtale}
+        <div class="samtalekolonne" hidden={!visSamtale} style:width="{bredde * 100}%"><Samtale {id} {startnr} skjul={byttSamtale} /></div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="skille"
+          hidden={!visSamtale}
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-label="Bredden på samtalen"
+          aria-valuemin="18"
+          aria-valuemax="60"
+          aria-valuenow={Math.round(bredde * 100)}
+          title="Dra for å endre bredden. Dobbeltklikk setter den tilbake."
+          onpointerdown={startDra}
+          ondblclick={() => settBredde(STANDARD)}
+          onkeydown={skilletast}
+        ></div>
+      {/if}
       <div class="editor">
         <iframe bind:this={ramme} src="{meg.solidcraft.sti}index.html?embed=editor" title="3D-editor" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
         {#if !editor}
@@ -399,7 +507,7 @@
       {#if panel}
         <aside aria-label="Panel">
           <div class="paneltopp">
-            <h2>{panel === 'revisjoner' ? 'Revisjoner' : panel === 'hugr' ? 'Hugr' : 'Eksport'}</h2>
+            <h2>{panel === 'revisjoner' ? 'Revisjoner' : panel === 'hugr' ? 'Forslag' : 'Eksport'}</h2>
             <button class="ikonknapp" aria-label="Lukk panelet" onclick={() => (panel = null)}><Ikon navn="kryss" storrelse={16} /></button>
           </div>
           <div class="panelinnhold">
@@ -538,6 +646,11 @@
     padding: 7px 10px;
     font-size: 13px;
   }
+  .samtaleknapp {
+    border: 1px solid var(--cadify-linje);
+    border-radius: var(--cadify-radius-knapp);
+    flex: none;
+  }
   .faner {
     display: flex;
     border: 1px solid var(--cadify-linje);
@@ -545,13 +658,12 @@
     overflow: hidden;
     flex: none;
   }
+  .samtaleknapp,
   .faner button {
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 7px 12px;
-    border: none;
-    border-right: 1px solid var(--cadify-linje);
     background: var(--cadify-hvit);
     color: var(--cadify-slate);
     font-family: var(--cadify-font-heading);
@@ -561,16 +673,22 @@
     text-transform: uppercase;
     cursor: pointer;
   }
-  .faner button:last-child {
-    border-right: none;
+  .faner button {
+    border: none;
   }
+  .faner button + button {
+    border-left: 1px solid var(--cadify-linje);
+  }
+  .samtaleknapp:hover,
   .faner button:hover {
     background: var(--cadify-flate);
   }
+  .samtaleknapp.paa,
   .faner button[aria-selected='true'] {
     background: var(--cadify-navy);
     color: var(--cadify-hvit);
   }
+  .samtaleknapp:focus-visible,
   .faner button:focus-visible {
     outline: 2px solid var(--cadify-oransje);
     outline-offset: -2px;
@@ -601,6 +719,33 @@
     min-height: 0;
     display: flex;
     position: relative;
+  }
+  .samtalekolonne {
+    flex: none;
+    min-width: 260px;
+  }
+  .skille {
+    flex: none;
+    width: 7px;
+    cursor: col-resize;
+    background: var(--cadify-flate);
+    border-left: 1px solid var(--cadify-linje);
+    border-right: 1px solid var(--cadify-linje);
+    touch-action: none;
+  }
+  .skille:hover,
+  .skille:focus-visible,
+  .drar .skille {
+    background: var(--cadify-oransje);
+    outline: none;
+  }
+  .samtalekolonne[hidden],
+  .skille[hidden] {
+    display: none;
+  }
+  /* Mens skillet dras, skal ikke rammene ta pekeren. */
+  .drar :global(iframe) {
+    pointer-events: none;
   }
   .editor {
     flex: 1;

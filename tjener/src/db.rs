@@ -107,6 +107,31 @@ pub async fn migrer(db: &PgPool) -> anyhow::Result<()> {
             kontroll jsonb NOT NULL
         )",
         "CREATE INDEX IF NOT EXISTS eksport_prosjekt ON eksport (prosjekt_id, tid DESC)",
+        // Systembrukeren til kontakten. Den eier samtalene på disken, så
+        // et nummer gis aldri til noen andre.
+        "CREATE TABLE IF NOT EXISTS kontakt_bruker (
+            uid integer PRIMARY KEY,
+            firma_id bigint NOT NULL,
+            kontakt text NOT NULL,
+            opprettet timestamptz NOT NULL DEFAULT now(),
+            UNIQUE (firma_id, kontakt)
+        )",
+        "CREATE TABLE IF NOT EXISTS samtale (
+            id text NOT NULL,
+            firma_id bigint NOT NULL,
+            kontakt text NOT NULL,
+            kontakt_navn text NOT NULL,
+            prosjekt_id uuid REFERENCES prosjekt (id),
+            tittel text NOT NULL DEFAULT '',
+            startet timestamptz NOT NULL,
+            sist_brukt timestamptz NOT NULL,
+            slettet timestamptz,
+            PRIMARY KEY (firma_id, kontakt, id)
+        )",
+        "CREATE INDEX IF NOT EXISTS samtale_prosjekt ON samtale (prosjekt_id, sist_brukt DESC) WHERE slettet IS NULL",
+        // Samtalen kallet hørte til. Tokens og kostnad per samtale regnes ut herfra.
+        "ALTER TABLE forbruk ADD COLUMN IF NOT EXISTS samtale_id text",
+        "CREATE INDEX IF NOT EXISTS forbruk_samtale ON forbruk (firma_id, person, samtale_id) WHERE samtale_id IS NOT NULL",
     ] {
         sqlx::query(sql).execute(db).await?;
     }
@@ -277,8 +302,8 @@ pub async fn forslag_avgjort(db: &PgPool, id: Uuid, status: &str, flettet: Optio
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn logg_forbruk(db: &PgPool, firma: i64, prosjekt: Uuid, forslag: Uuid, person: &str, person_navn: &str, modell: &str, inn: i64, ut: i64, kostnad: Option<f64>, ms: i64) {
-    let r = sqlx::query("INSERT INTO forbruk (firma_id, prosjekt_id, forslag_id, person, person_navn, modell, inn_tokens, ut_tokens, kostnad_usd, ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
+pub async fn logg_forbruk(db: &PgPool, firma: i64, prosjekt: Option<Uuid>, forslag: Option<Uuid>, samtale: Option<&str>, person: &str, person_navn: &str, modell: &str, inn: i64, ut: i64, kostnad: Option<f64>, ms: i64) {
+    let r = sqlx::query("INSERT INTO forbruk (firma_id, prosjekt_id, forslag_id, person, person_navn, modell, inn_tokens, ut_tokens, kostnad_usd, ms, samtale_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)")
         .bind(firma)
         .bind(prosjekt)
         .bind(forslag)
@@ -289,6 +314,7 @@ pub async fn logg_forbruk(db: &PgPool, firma: i64, prosjekt: Uuid, forslag: Uuid
         .bind(ut)
         .bind(kostnad)
         .bind(ms)
+        .bind(samtale)
         .execute(db)
         .await;
     if let Err(e) = r {
@@ -400,4 +426,97 @@ pub async fn eksport(db: &PgPool, firma: i64, prosjekt: Uuid, id: Uuid) -> sqlx:
         .bind(firma)
         .fetch_optional(db)
         .await
+}
+
+/// Systembrukeren til kontakten i firmaet: den samme hver gang.
+pub async fn kontakt_bruker(db: &PgPool, firma: i64, kontakt: &str, forste: u32, siste: u32) -> anyhow::Result<u32> {
+    let mut tx = db.begin().await?;
+    // Én om gangen, så to nye kontakter ikke får det samme nummeret.
+    sqlx::query("LOCK TABLE kontakt_bruker IN EXCLUSIVE MODE").execute(&mut *tx).await?;
+    let har: Option<i32> = sqlx::query_scalar("SELECT uid FROM kontakt_bruker WHERE firma_id = $1 AND kontakt = $2").bind(firma).bind(kontakt).fetch_optional(&mut *tx).await?;
+    let uid = match har {
+        Some(uid) => uid,
+        None => {
+            let uid: i32 = sqlx::query_scalar("SELECT coalesce(max(uid) + 1, $1) FROM kontakt_bruker").bind(forste as i32).fetch_one(&mut *tx).await?;
+            anyhow::ensure!(uid <= siste as i32, "alle systembrukerne er delt ut");
+            sqlx::query("INSERT INTO kontakt_bruker (uid, firma_id, kontakt) VALUES ($1, $2, $3)").bind(uid).bind(firma).bind(kontakt).execute(&mut *tx).await?;
+            uid
+        }
+    };
+    tx.commit().await?;
+    Ok(u32::try_from(uid)?)
+}
+
+pub async fn uid_til(db: &PgPool, firma: i64, kontakt: &str) -> sqlx::Result<Option<u32>> {
+    let uid: Option<i32> = sqlx::query_scalar("SELECT uid FROM kontakt_bruker WHERE firma_id = $1 AND kontakt = $2").bind(firma).bind(kontakt).fetch_optional(db).await?;
+    Ok(uid.and_then(|u| u32::try_from(u).ok()))
+}
+
+#[derive(Serialize, FromRow)]
+pub struct Samtale {
+    pub id: String,
+    pub kontakt: String,
+    pub kontakt_navn: String,
+    pub tittel: String,
+    pub startet: DateTime<Utc>,
+    pub sist_brukt: DateTime<Utc>,
+    pub tokens: i64,
+    pub kostnad_usd: Option<f64>,
+}
+
+/// Samtalene i firmaet som gjelder prosjektet, den sist brukte først.
+pub async fn samtaler(db: &PgPool, firma: i64, prosjekt: Uuid) -> sqlx::Result<Vec<Samtale>> {
+    sqlx::query_as(
+        "SELECT s.id, s.kontakt, s.kontakt_navn, s.tittel, s.startet, s.sist_brukt, coalesce(f.tokens, 0)::bigint AS tokens, f.kostnad AS kostnad_usd
+         FROM samtale s LEFT JOIN LATERAL (
+            SELECT sum(inn_tokens + ut_tokens) AS tokens, sum(kostnad_usd) AS kostnad FROM forbruk WHERE firma_id = s.firma_id AND person = s.kontakt AND samtale_id = s.id
+         ) f ON true
+         WHERE s.firma_id = $1 AND s.prosjekt_id = $2 AND s.slettet IS NULL ORDER BY s.sist_brukt DESC LIMIT 200",
+    )
+    .bind(firma)
+    .bind(prosjekt)
+    .fetch_all(db)
+    .await
+}
+
+/// Fører samtalen inn, eller oppdaterer tittelen og tiden. Prosjektet
+/// settes én gang.
+#[allow(clippy::too_many_arguments)]
+pub async fn samtale_sett(db: &PgPool, id: &str, firma: i64, kontakt: &str, navn: &str, prosjekt: Option<Uuid>, tittel: &str, sist: DateTime<Utc>) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO samtale (id, firma_id, kontakt, kontakt_navn, prosjekt_id, tittel, startet, sist_brukt) VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+         ON CONFLICT (firma_id, kontakt, id) DO UPDATE SET tittel = excluded.tittel, sist_brukt = excluded.sist_brukt, kontakt_navn = excluded.kontakt_navn,
+            prosjekt_id = coalesce(samtale.prosjekt_id, excluded.prosjekt_id)
+         WHERE samtale.tittel <> excluded.tittel OR samtale.sist_brukt <> excluded.sist_brukt OR samtale.prosjekt_id IS NULL",
+    )
+    .bind(id)
+    .bind(firma)
+    .bind(kontakt)
+    .bind(navn)
+    .bind(prosjekt)
+    .bind(tittel)
+    .bind(sist)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Prosjektet samtalen gjelder. En samtale uten får det som er åpent.
+pub async fn samtale_prosjekt(db: &PgPool, id: &str, firma: i64, kontakt: &str, navn: &str, aapent: Uuid) -> sqlx::Result<Uuid> {
+    sqlx::query_scalar(
+        "INSERT INTO samtale (id, firma_id, kontakt, kontakt_navn, prosjekt_id, startet, sist_brukt) VALUES ($1, $2, $3, $4, $5, now(), now())
+         ON CONFLICT (firma_id, kontakt, id) DO UPDATE SET prosjekt_id = coalesce(samtale.prosjekt_id, excluded.prosjekt_id) RETURNING prosjekt_id",
+    )
+    .bind(id)
+    .bind(firma)
+    .bind(kontakt)
+    .bind(navn)
+    .bind(aapent)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn samtale_slettet(db: &PgPool, id: &str, firma: i64, kontakt: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE samtale SET slettet = now() WHERE id = $1 AND firma_id = $2 AND kontakt = $3").bind(id).bind(firma).bind(kontakt).execute(db).await?;
+    Ok(())
 }

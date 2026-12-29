@@ -9,6 +9,7 @@
 
 import fs from 'node:fs'
 import http from 'node:http'
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
 const base = process.argv[2] || 'http://127.0.0.1:18520'
@@ -290,10 +291,15 @@ await prove('kall som endrer noe, slipper ikke inn fra andre sider', async () =>
 })
 
 await prove('MCP-tjeneren er bare for hugren: uten nøkkelen til en jobb, 401', async () => {
-  const r = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })
-  assert.equal(r.status, 401)
-  const r2 = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer gjett' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'les_design' } }) })
-  assert.equal(r2.status, 401)
+  // Innenfra containeren, der hugren er.
+  const inne = (sti, metode, ...h) =>
+    execFileSync('docker', ['exec', process.env.CONTAINER || 'cadifai-solidcraft-prove', 'curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'content-type: application/json', ...h.flatMap((x) => ['-H', x]), '-d', JSON.stringify({ jsonrpc: '2.0', id: 1, method: metode, params: { name: 'les_design' } }), `http://127.0.0.1:18520${sti}`], { encoding: 'utf8' })
+  assert.equal(inne('/mcp', 'tools/list'), '401')
+  assert.equal(inne('/mcp', 'tools/call', 'authorization: Bearer gjett'), '401')
+  assert.equal(inne('/mcp/gjett/cadifai', 'tools/list'), '401')
+  assert.equal(inne('/intern/opper/gjett/chat/completions', 'x'), '401')
+  // Utenfra når ingen dem, heller ikke en som er logget inn.
+  for (const sti of ['/mcp', '/mcp/gjett/cadifai', '/intern/opper/gjett/chat/completions']) assert.equal((await kari.json(sti, { json: {} })).status, 403, sti)
 })
 
 let f1

@@ -1,0 +1,12 @@
+{
+  "name": "cadifai-oppstart",
+  "displayName": "Cadifai oppstart",
+  "description": "Holder samtalen som hele flaten, og utfører det tjeneren ber om i Zoo Code.",
+  "version": "1.0.0",
+  "publisher": "cadifai",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "extensionKind": ["workspace"],
+  "contributes": {}
+}

@@ -3,7 +3,7 @@
 // Oppfører seg som `kontakter/docs/koble-til-kontakter.md` beskriver,
 // men uten passkey: den som er «logget inn», velges med /prove/person.
 //
-// Bruk:  node falsk-kontakter.mjs <port>
+// Bruk:  node falsk-kontakter.mjs <port> [adressen den lytter på]
 
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -54,7 +54,8 @@ http
     if (sti === '/prove/person') {
       const hvem = url.searchParams.get('hvem')
       innlogget = hvem && personer[hvem] ? hvem : null
-      tokens.clear() // som en utlogging: gamle tokens gjelder ikke
+      // Som en utlogging: gamle tokens gjelder ikke. Med behold=1 er flere logget inn samtidig.
+      if (!url.searchParams.has('behold')) tokens.clear()
       return json(res, 200, { innlogget })
     }
     if (sti === '/oidc/authorize') {
@@ -109,4 +110,4 @@ http
     }
     json(res, 404, { error: 'not_found' })
   })
-  .listen(port, '127.0.0.1', () => console.log(`Falsk Kontakter på ${utsteder}`))
+  .listen(port, process.argv[3] || '127.0.0.1', () => console.log(`Falsk Kontakter på ${utsteder}`))

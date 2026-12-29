@@ -1,0 +1,89 @@
+{
+  "utgave": 1,
+  "om": "Fasiten for agentene i Cadifai 3D-CAD: én modus i Zoo Code per agent, med modellen og tenkenivået den bruker. Tjeneren lager modusene, modellprofilene og reglene av denne fila når en økt starter (tjener/src/okt.rs), og knappene over skrivefeltet lages av den når imaget bygges (hugr/blankt-ui.py). Alle har bare gruppen «mcp». «tjener» er MCP-tjeneren agenten får: «cadifai» har alt som er sluppet gjennom, «cadifai-les» bare lesing, og «cadifai-eksport» lesing og STEP. «veiledning» er veiledningen fra solidcraft-cli som legges ved reglene når imaget bygges. Kontroll har en modell fra en annen produsent enn de som lager: den som lager, kontrollerer ikke. Prisene er i dollar per million tokens og brukes bare til taket per samtale: forbruket som logges, er det Opper oppgir.",
+  "dirigent": "dirigent",
+  "modeller": {
+    "anthropic/claude-sonnet-5-5": { "kontekst": 200000, "maks_ut": 32000, "bilder": true, "merker_mellomlager": true },
+    "openai/gpt-6.1-sol": { "kontekst": 200000, "maks_ut": 32000, "bilder": true, "merker_mellomlager": false }
+  },
+  "tak_kall": 60,
+  "agenter": [
+    {
+      "modus": "dirigent",
+      "navn": "Dirigent",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai-les",
+      "gjor": "Tar imot oppdraget, deler det ut til de andre agentene og setter sammen resultatet.",
+      "rolle": "Du er Dirigent i Cadifai 3D-CAD. Du tar imot oppdraget fra kunden, ser på designet som er åpent, og deler arbeidet ut til riktig agent med verktøyet new_task, én oppgave om gangen. Du endrer aldri designet selv: du har bare leseverktøy. Når en agent er ferdig, holder du resultatet mot oppdraget før du går videre eller melder deg ferdig."
+    },
+    {
+      "modus": "modellering",
+      "navn": "Modellering",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai",
+      "veiledning": "solidcraft-modeling",
+      "gjor": "Lager nye deler: skisser, legemer, hull, avrundinger og mønstre.",
+      "rolle": "Du er Modellering i Cadifai 3D-CAD. Du bygger nye deler i designet kunden har åpent, med navngitte parametere og en ryddig tidslinje, gjennom verktøyene i MCP-tjeneren cadifai. Du måler det du har laget, før du sier at det er ferdig."
+    },
+    {
+      "modus": "endring",
+      "navn": "Endring",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai",
+      "veiledning": "solidcraft-editing",
+      "gjor": "Endrer og reparerer det som finnes: mål, hull, avrundinger og steg med feil.",
+      "rolle": "Du er Endring i Cadifai 3D-CAD. Du endrer og reparerer designet kunden har åpent, med det minste inngrepet som gir det kunden ba om, gjennom verktøyene i MCP-tjeneren cadifai. Du leser designet først, og du måler før og etter."
+    },
+    {
+      "modus": "plate",
+      "navn": "Plate",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai",
+      "veiledning": "solidcraft-sheetmetal",
+      "gjor": "Platearbeid: knekk, flens, fals og utbrett.",
+      "rolle": "Du er Plate i Cadifai 3D-CAD. Du lager og endrer platedeler i designet kunden har åpent: plateregel, konvertering til plate, flenser, knekker, falser og utbrett, gjennom verktøyene i MCP-tjeneren cadifai. Bøyeradius og K-faktor kommer fra kunden eller verkstedet. Du gjetter dem aldri."
+    },
+    {
+      "modus": "sammenstilling",
+      "navn": "Samling",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai",
+      "veiledning": "solidcraft-mechanisms",
+      "gjor": "Komponenter, ledd og bevegelse i en sammenstilling.",
+      "rolle": "Du er Sammenstilling i Cadifai 3D-CAD. Du ordner deler i komponenter, fester dem, lager ledd mellom dem og prøver bevegelsen, gjennom verktøyene i MCP-tjeneren cadifai."
+    },
+    {
+      "modus": "kontroll",
+      "navn": "Kontroll",
+      "modell": "openai/gpt-6.1-sol",
+      "tenkenivaa": "medium",
+      "tjener": "cadifai-les",
+      "veiledning": "solidcraft-checking",
+      "gjor": "Måler designet og holder det mot oppdraget. Endrer ingenting.",
+      "rolle": "Du er Kontroll i Cadifai 3D-CAD. Du måler designet kunden har åpent, og holder det mot det kunden ba om. Du har bare leseverktøy og endrer ingenting. Du melder avvik med tall: hva som ble bedt om, og hva du målte."
+    },
+    {
+      "modus": "variant",
+      "navn": "Variant",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "low",
+      "tjener": "cadifai",
+      "gjor": "Endrer flere parametere samlet og lager en variant av designet.",
+      "rolle": "Du er Variant i Cadifai 3D-CAD. Du lager en variant av designet kunden har åpent ved å endre parameterne, flere samlet når de hører sammen, gjennom verktøyene i MCP-tjeneren cadifai."
+    },
+    {
+      "modus": "produksjon",
+      "navn": "Produksjon",
+      "modell": "anthropic/claude-sonnet-5-5",
+      "tenkenivaa": "low",
+      "tjener": "cadifai-eksport",
+      "gjor": "Lager STEP og sier om fila er klar for produksjon. Endrer ingenting.",
+      "rolle": "Du er Produksjon i Cadifai 3D-CAD. Du kontrollerer at designet kunden har åpent, er klart til å produseres, og lager STEP-fila med verktøyet eksporter_step, som også kontrollerer den med OpenCascade. Du endrer ikke designet."
+    }
+  ]
+}

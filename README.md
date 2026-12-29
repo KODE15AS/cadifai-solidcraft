@@ -2,9 +2,9 @@
 
 Cadifai 3D-CAD: parametrisk 3D-CAD i nettleseren, med git-revisjon og en
 assisterende hugr. Kunden modellerer på sin egen maskin (SolidCraft som
-WebAssembly), hver lagring er en git-commit i prosjektets repo, og hugren
-leverer forslag som git-grener kunden godtar eller forkaster. Innlogging
-med passkey gjennom Kontakter.
+WebAssembly), og hver lagring er en git-commit i prosjektets repo. Agentene
+arbeider i samtale med kunden, i designet kunden har åpent. Innlogging med
+passkey gjennom Kontakter.
 
 Spesifikasjon og status: [handover/HANDOVER.md](handover/HANDOVER.md).
 
@@ -28,12 +28,13 @@ En drengr: ett repo, én container (`cadifai-solidcraft`), låst til raven
 
 | Del | Hvor | Hva |
 |---|---|---|
-| Flaten | `flate/` | Svelte 5 og TypeScript, Cadify web-profil. Prosjektliste, vertssiden rundt editoren, revisjoner, diff, hugr-panel, eksport og forbruk. |
-| Tjeneren | `tjener/` | Rust (axum). Innlogging gjennom Kontakter, prosjekter, Git, diff, bilder, STEP, MCP-tjeneren og hugren. |
+| Flaten | `flate/` | Svelte 5 og TypeScript, Cadify web-profil. Prosjektliste, vertssiden rundt editoren, samtalen, revisjoner, diff, forslag, eksport og forbruk. |
+| Tjeneren | `tjener/` | Rust (axum). Innlogging gjennom Kontakter, prosjekter, Git, diff, bilder, STEP, øktene, MCP-tjenerne og veien til Opper. |
 | Editoren | `/sc/<utgave>/` | `solidcraft-web`, uendret, som innebygd editor (`?embed=editor`) fra samme opphav. Lagrer ingenting i nettleseren. |
 | Motoren på tjeneren | `solidcraft-cli` | Headless: mål, bilder, parameterendringer og STEP. Nås bare gjennom verktøyene til tjeneren. |
 | Geometrikontrollen | `occt/` | `occt-kontroll` leser STEP-fila med OpenCascade 7.8 før eksporten merkes produksjonsklar. |
-| Hugren | `hugr/hugr.md`, `tjener/src/hugr.rs` | Assisterende hugr (norm «hugr»): en løkke i tjeneren som resonnerer gjennom Opper og bare når MCP-verktøyene. |
+| Agentene | `hugr/agenter.json`, `hugr/regler/` | Assisterende hugr (norm «hugr») på Zoo Code i code-server, én per innlogget kontakt. Fasiten for agentene, og reglene deres. |
+| Forslagene | `hugr/hugr.md`, `tjener/src/hugr.rs` | Løkka fra etappe 1: varianter på en egen gren. |
 
 ### Lagring og revisjoner
 
@@ -52,11 +53,38 @@ leietakeren. Prosjektregisteret og forbruksloggen ligger i databasen
   legemene, tekstdiff av JSON-en, og bilder av begge revisjonene fra samme
   kamera (side om side eller med glider).
 
-### Hugren
+### Agentene
 
-Hugren er en tynn løkke i tjeneren, ikke Zoo Code (avklaring 4 i
-handoveren): den trenger verken filer, terminal eller en editor, bare
-verktøykall. Den vekkes av meldingen fra kunden, arbeider i en egen gren
+Samtalen til venstre for editoren er Zoo Code. Åtte agenter står over
+skrivefeltet: Dirigent (standard, deler ut arbeidet), Modellering, Endring,
+Plate, Samling, Kontroll, Variant og Produksjon. De utfører kommandoer i
+fanen kunden har åpen, med den samme angrehistorikken. «Angre agentens siste
+endring» tar hele det siste kallet. **Lagre** er kundens knapp: ingen agent
+har et verktøy for det.
+
+```
+samtalen (Zoo Code)  →  /mcp/<merke>/<tjener>  →  køen i tjeneren  →  fanen: window.solidcraft
+                     →  /intern/opper/<merke>  →  Opper (nøkkelen legges på av tjeneren)
+```
+
+- **Skillet mellom kunder:** hver kontakt har sin egen code-server, som egen
+  systembruker, uten nett til annet enn tjeneren. En liten forelder med root
+  (`tjener/src/forelder.rs`) starter og stopper dem. Høyst 12 samtidig
+  (`MAKS_OKTER`), og en økt stoppes fem minutter etter at siste fane er lukket.
+- **Hva agentene kan:** en tillatt-liste i `tjener/src/verktoy.rs`. Ingen
+  filer, terminal, git eller nett. Dirigent, Kontroll og Produksjon leser bare.
+- **Samtalene** ligger i `data/samtaler/<firma>/<kontakt>/`, med et register i
+  databasen. Alle i firmaet kan lese samtalene om et prosjekt. Bare kontakten
+  selv kan fortsette eller slette sine.
+- **Forbruket** logges per kall med firma, person, prosjekt og samtale.
+  Rammen er 5 000 000 tokens per firma per måned, felles med forslagene.
+
+Zoo Code er koblet direkte, etter unntaket i norm «hugr». Tilpasningene og
+hvordan de prøves, står i [docs/erfaringsoverforing.md](docs/erfaringsoverforing.md).
+
+### Forslag på en gren
+
+Løkka fra etappe 1 lager varianter uten å røre det kunden har åpent. Den vekkes av meldingen fra kunden, arbeider i en egen gren
 (`forslag/<id>`) i et eget arbeidstre, og kaller MCP-tjeneren på
 `127.0.0.1:8520/mcp` med nøkkelen til jobben. Verktøyene er faste:
 
@@ -116,14 +144,24 @@ etter `kontakter/docs/koble-til-kontakter.md`. Koden står i
 ## Kjøre og sjekke
 
 ```sh
-docker compose up -d --build        # bygg og start (første bygg: ti minutter, mest Brotli)
+./sjekk.sh                                    # enhetsprøver, typer og syntaks
+docker build -t cadifai-solidcraft:prove .    # første bygg: ti minutter, mest Brotli
+test/kjor.sh                                  # API-et, flaten, samtalen og skillet
 curl -fsS http://127.0.0.1:8520/healthz
 docker logs -f cadifai-solidcraft
-
-test/kjor.sh                        # prøvene: API-et og flaten i headless Chrome
 ```
 
-`test/kjor.sh` starter sin egen container av samme image
+### Oppdatering
+
+Vilkårene står i `AGENTS.md`. Imaget som er prøvd, er det som settes i drift:
+
+```sh
+test/kjor.sh && ops/backup.sh \
+  && docker tag cadifai-solidcraft:prove cadifai-solidcraft:latest \
+  && docker compose up -d --no-build --wait
+```
+
+`test/kjor.sh` starter sin egen container av `cadifai-solidcraft:prove`
 (`compose.prove.yaml`) med falsk Kontakter, falsk Opper og en database i
 minnet. Den rører ikke drift og koster ingenting hos Opper.
 
@@ -151,6 +189,8 @@ fra seg root, og verken `solidcraft-cli` eller noe annet den starter, når dem.
   `cadify`). Ett arkiv med alle repoene, kryptert med age, i
   `~/cadifai-solidcraft-backup/`, beholdt i 30 dager. Gjenoppretting står
   øverst i skriptet.
+- **Samtalene:** samme skript, i et eget arkiv. De pakkes ut som root, fordi
+  hver kontakt eier sine egne filer.
 - **Databasen:** `postgres/backup-db.sh` (drengen `postgres`), samme natt
   og samme nøkkel.
 - Bilder, eksporter og arbeidstrær (`data/bilder`, `data/eksport`,

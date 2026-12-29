@@ -5,19 +5,26 @@
 //! (WASM-pakken, servert herfra) og på tjeneren (`solidcraft-cli`),
 //! kontrollen av STEP-filer med OpenCascade, og den assisterende hugren.
 //!
-//! Hugren er en løkke i denne prosessen (`hugr.rs`). Den resonnerer
-//! gjennom Opper og når bare verktøyene MCP-tjeneren her gir den
-//! (`mcp.rs`): aldri SolidCraft direkte, filer, terminal eller Git.
+//! Samtalen med hugren går i Zoo Code, i en code-server per kontakt
+//! (`okt.rs`, startet av `forelder.rs`). Forslag på en gren lages av
+//! løkka fra etappe 1 (`hugr.rs`, `mcp.rs`). Begge resonnerer gjennom
+//! Opper og når bare verktøyene MCP-tjenerne her gir dem: aldri SolidCraft direkte, filer, terminal eller Git.
 //! Containeren har verken `docker.sock`, `~/dev` eller nøkler til GitHub.
 
 mod api;
+mod bro;
 mod cad;
 mod db;
 mod diff;
+mod forelder;
 mod git;
 mod hugr;
 mod innlogging;
 mod mcp;
+mod okt;
+mod proxy;
+mod samtaler;
+mod verktoy;
 
 use std::{
     collections::HashMap,
@@ -32,7 +39,7 @@ use axum::{
     http::{header, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{any, get, post},
     Router,
 };
 use tower_http::services::{ServeDir, ServeFile};
@@ -63,6 +70,10 @@ pub struct Oppsett {
     /// Adressene til rutr-gateway på nettet til drengen. Bare kall derfra
     /// når flaten og API-et. Tom (prøven): alle.
     pub rutr: Vec<IpAddr>,
+    /// Fasiten for agentene, reglene deres og kommandokatalogen.
+    pub hugr: PathBuf,
+    /// Det bygget fant om utgaven av Zoo Code.
+    pub zoo_fil: PathBuf,
 }
 
 pub struct App {
@@ -76,6 +87,11 @@ pub struct App {
     pub kjoringer: std::sync::Mutex<HashMap<String, Arc<mcp::Kjoring>>>,
     /// Hvor mange jobber hugren har samtidig.
     pub hugr_ko: tokio::sync::Semaphore,
+    /// Til svar som strømmer fra Opper: ingen frist på hele svaret.
+    pub strom_http: reqwest::Client,
+    pub fasit: okt::Fasit,
+    pub katalog: verktoy::Katalog,
+    pub okter: okt::Okter,
 }
 
 pub fn miljo(navn: &str, standard: &str) -> String {
@@ -105,15 +121,21 @@ fn bli_vanlig_bruker() {
 }
 
 fn main() -> anyhow::Result<()> {
+    let mut arg = std::env::args().skip(1);
+    if arg.next().as_deref() == Some("okt") {
+        forelder::okt(arg);
+    }
+    // Forelderen beholder root og starter øktene. Herfra er dette tjeneren.
+    let linje = forelder::del_i_to();
     // Hemmelighetene leses som root, og så gir tjeneren fra seg root.
     let opper_nokkel = std::env::var("OPPER_NOKKEL").ok().filter(|v| !v.is_empty()).or_else(|| les_hemmelighet(&miljo("OPPER_FIL", "/hemmelig/opper/TOKEN-VALUE")));
     let db_passord = les_hemmelighet(&miljo("DATABASE_PASSORD_FIL", "/hemmelig/postgres/PASS"));
     bli_vanlig_bruker();
 
-    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(start(opper_nokkel, db_passord))
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(start(opper_nokkel, db_passord, linje))
 }
 
-async fn start(opper_nokkel: Option<String>, db_passord: Option<String>) -> anyhow::Result<()> {
+async fn start(opper_nokkel: Option<String>, db_passord: Option<String>, linje: Option<std::os::unix::net::UnixStream>) -> anyhow::Result<()> {
     let o = Oppsett {
         port: miljo("PORT", "8520").parse()?,
         data: PathBuf::from(miljo("DATA", "/data")),
@@ -130,10 +152,15 @@ async fn start(opper_nokkel: Option<String>, db_passord: Option<String>) -> anyh
         maks_runder: miljo("HUGR_MAKS_RUNDER", "14").parse()?,
         maks_sekunder: miljo("HUGR_MAKS_SEKUNDER", "360").parse()?,
         rutr: miljo("RUTR", "").split(',').filter_map(|a| a.trim().parse().ok()).collect(),
+        hugr: PathBuf::from(miljo("HUGR", "/opt/cadifai/hugr")),
+        zoo_fil: PathBuf::from(miljo("ZOO_FIL", "/opt/cadifai/zoo.json")),
     };
     for mappe in ["prosjekter", "arbeid", "bilder", "eksport", "tmp"] {
         std::fs::create_dir_all(o.data.join(mappe))?;
     }
+    // Øktene til kontaktene går i samme container. Designene er bare for
+    // tjeneren, uansett hvilke rettigheter mappen fikk på verten.
+    std::fs::set_permissions(&o.data, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
     if o.opper_nokkel.is_none() {
         eprintln!("Nøkkelen til Opper mangler. Editoren og revisjonene virker, men hugren svarer ikke før Bitvordr har levert shared/opper og drengen er startet på nytt.");
     }
@@ -144,6 +171,10 @@ async fn start(opper_nokkel: Option<String>, db_passord: Option<String>) -> anyh
     db::rydd_avbrutte(&db).await?;
 
     let http = reqwest::Client::builder().user_agent("cadifai-solidcraft").timeout(Duration::from_secs(180)).build()?;
+    let strom_http = reqwest::Client::builder().user_agent("cadifai-solidcraft").connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(300)).build()?;
+    let fasit = okt::Fasit::les(&o.hugr)?;
+    let katalog = verktoy::Katalog::les(&o.hugr.join("kommandoer.json"))?;
+    let okter = okt::Okter::ny(linje, miljo("MAKS_OKTER", "12").parse()?)?;
     let cad = cad::Cad::ny(&o);
     let app = Arc::new(App {
         o,
@@ -153,6 +184,22 @@ async fn start(opper_nokkel: Option<String>, db_passord: Option<String>) -> anyh
         cad,
         kjoringer: std::sync::Mutex::new(HashMap::new()),
         hugr_ko: tokio::sync::Semaphore::new(2),
+        strom_http,
+        fasit,
+        katalog,
+        okter,
+    });
+    let vakt = app.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            for okt in vakt.okter.alle() {
+                if let Err(e) = samtaler::registrer(&vakt, &okt).await {
+                    eprintln!("Samtaler: {e:#}");
+                }
+            }
+            vakt.okter.rydd().await;
+        }
     });
     git::rydd_arbeid(&app).await;
 
@@ -188,6 +235,20 @@ async fn start(opper_nokkel: Option<String>, db_passord: Option<String>) -> anyh
         .route("/api/prosjekter/{id}/forslag/{fid}/forkast", post(api::forkast))
         .route("/api/prosjekter/{id}/forslag/{fid}/stopp", post(api::stopp))
         .route("/api/forbruk", get(api::forbruk))
+        .route("/api/samtale/start", post(api::start_samtale))
+        .route("/api/samtale/ny", post(samtaler::ny))
+        .route("/api/prosjekter/{id}/samtaler", get(samtaler::liste))
+        .route("/api/prosjekter/{id}/samtaler/{sid}", axum::routing::delete(samtaler::slett))
+        .route("/api/prosjekter/{id}/samtaler/{sid}/aapne", post(samtaler::aapne))
+        .route("/api/prosjekter/{id}/innsyn/{kontakt}/{sid}", get(samtaler::en))
+        .route("/api/bro/neste", get(bro::neste))
+        // Svaret på document.export er hele designet, pakket i JSON.
+        .route("/api/bro/svar", post(bro::svar).layer(DefaultBodyLimit::max(2 * api::MAKS_DESIGN)))
+        .route("/ide", any(proxy::ide))
+        .route("/ide/", any(proxy::ide))
+        .route("/ide/{*sti}", any(proxy::ide))
+        .route("/intern/opper/{merke}/{*sti}", any(proxy::opper))
+        .route("/mcp/{merke}/{tjener}", post(verktoy::mcp).get(mcp::ikke_stotte).delete(mcp::ikke_stotte))
         .route("/mcp", post(mcp::kall).get(mcp::ikke_stotte).delete(mcp::ikke_stotte))
         .nest_service(&format!("/sc/{}", app.o.sc_versjon), sc)
         .nest_service("/flate", flate)
@@ -228,9 +289,9 @@ fn filoverskrifter(sti: &str, svar: &mut Response) {
 /// Hvem som slipper inn.
 ///
 /// - `/healthz` er åpen.
-/// - `/mcp` er bare for hugren, som er en løkke i denne prosessen. Kallet
-///   må komme fra maskinen selv og ha nøkkelen til en jobb som går nå
-///   (`mcp.rs`). Ingenting annet slipper inn derfra.
+/// - `/mcp` og `/intern/` er bare for hugren. Kallet må komme fra maskinen
+///   selv og ha nøkkelen til en jobb som går nå (`mcp.rs`), eller merket
+///   til en økt (`okt.rs`). Ingenting annet slipper inn derfra.
 /// - Resten må komme fra rutr-gateway (`cadifai-solidcraft.kode15.app`)
 ///   og krever en økt fra Kontakter med `cadifai-solidcraft:bruk`.
 ///   `/oidc/` og de små filene til flaten er åpne, så innloggingen kan
@@ -241,7 +302,7 @@ async fn adgang(State(app): State<Arc<App>>, ConnectInfo(fra): ConnectInfo<Socke
     if sti == "/healthz" {
         return neste.run(foresporsel).await;
     }
-    if sti == "/mcp" {
+    if sti == "/mcp" || sti.starts_with("/mcp/") || sti.starts_with("/intern/") {
         if fra.ip().is_loopback() {
             return neste.run(foresporsel).await;
         }

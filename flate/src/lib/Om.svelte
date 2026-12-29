@@ -30,7 +30,8 @@
   </p>
 
   <h3>Hugren</h3>
-  <p>Den assisterende hugren bruker språkmodellen {okt.meg!.hugr.modell} gjennom Opper. Når hugren arbeider, sendes oppdraget du skriver og opplysninger om designet dit: parametere, steg, mål og bilder. Bruker du ikke hugren, sendes ingenting til modellen.</p>
+  <p>Agentene bruker språkmodellene {[...new Set([okt.meg!.hugr.modell, ...okt.meg!.hugr.modeller])].join(' og ')} gjennom Opper. Når en agent arbeider, sendes det du skriver og opplysninger om designet dit: parametere, steg, mål og bilder. Bruker du ikke agentene, sendes ingenting til modellene.</p>
+  <p>Samtalene lagres hos Cadifai. Alle i firmaet ditt med tilgang til Cadifai 3D-CAD kan lese samtalene om prosjektene til firmaet. Bare du kan fortsette eller slette dine egne.</p>
 </Dialog>
 
 <style>

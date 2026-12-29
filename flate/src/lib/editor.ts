@@ -75,6 +75,63 @@ export class Editor {
     return this.app.request('document.export')
   }
 
+  // --- Kallene fra agentene (bro.ts) ---
+  // Et kall kan være flere steg i angrehistorikken til SolidCraft (en
+  // batch er ett steg per kommando). Her huskes det hvor mange, så hele
+  // kallet kan angres samlet.
+  private agentsteg: { for: number; etter: number }[] = []
+
+  les(metode: string, param: unknown): Promise<any> {
+    return this.app.request(metode, param)
+  }
+
+  private async angretall(): Promise<number> {
+    return (await this.app.request('document.inspect', { timeline: false, bodies: false })).undo ?? 0
+  }
+
+  async agentkall(metode: string, param: unknown): Promise<any> {
+    const før = await this.angretall()
+    try {
+      return await this.app.request(metode, param)
+    } finally {
+      const etter = await this.angretall().catch(() => før)
+      // Et angre utenfra gjør at det som er husket over det nivået, ikke gjelder.
+      this.agentsteg = this.agentsteg.filter((s) => s.etter <= Math.min(før, etter))
+      if (etter > før) this.agentsteg.push({ for: før, etter })
+    }
+  }
+
+  /** Angrer det siste kallet fra en agent, eller ett steg når det siste ikke var agentens. */
+  async angreAgent(): Promise<{ undone: string[] }> {
+    const naa = await this.angretall()
+    const siste = this.agentsteg.at(-1)
+    const antall = siste?.etter === naa ? naa - siste.for : 1
+    const undone: string[] = []
+    for (let i = 0; i < antall; i++) {
+      const svar = await this.app.request('engine.execute', { command: 'edit.undo', params: {} })
+      undone.push(String(svar?.undone ?? ''))
+    }
+    this.agentsteg = this.agentsteg.filter((s) => s.etter <= naa - antall)
+    return { undone }
+  }
+
+  /** Sant når det siste i angrehistorikken er gjort av en agent. */
+  async sistAvAgent(): Promise<boolean> {
+    return this.agentsteg.length > 0 && this.agentsteg.at(-1)!.etter === (await this.angretall())
+  }
+
+  /** Sier fra når editoren brukes, så broen vet hvilken fane som er i bruk. */
+  lyttEtterBruk(brukt: () => void): () => void {
+    const vindu = this.ramme.contentWindow
+    if (!vindu) return () => {}
+    vindu.addEventListener('pointerdown', brukt, true)
+    vindu.addEventListener('keydown', brukt, true)
+    return () => {
+      vindu.removeEventListener('pointerdown', brukt, true)
+      vindu.removeEventListener('keydown', brukt, true)
+    }
+  }
+
   /** Sier til editoren at designet er lagret slik det var ved `revisjon`. */
   async lagret(revisjon: number): Promise<void> {
     try {

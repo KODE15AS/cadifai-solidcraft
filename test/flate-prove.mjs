@@ -28,6 +28,8 @@ await side.setViewport({ width: 1500, height: 900 })
 const feil = []
 side.on('pageerror', (e) => feil.push(`pageerror: ${String(e).slice(0, 300)}`))
 side.on('console', (m) => {
+  // Code-server og Zoo Code skriver sitt eget i konsollen. Samtalen har sin egen prøve.
+  if (m.location()?.url?.includes('/ide/')) return
   if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) feil.push(`console: ${m.text().slice(0, 300)}`)
 })
 side.on('dialog', (d) => d.accept())
@@ -120,6 +122,7 @@ await prove('nytt prosjekt åpner editoren, lastet med framdrift', async () => {
   await bilde('editor-laster')
   await klar()
   prosjekt = new URL(side.url()).hash.split('/')[2]
+  await panel('Revisjoner')
   assert.match(prosjekt, /^[0-9a-f-]{36}$/)
   await tekst('Ikke lagret ennå')
   await tekst('Ingen revisjoner ennå')
@@ -187,7 +190,7 @@ await prove('tilbakestilling lager en ny revisjon med det gamle innholdet', asyn
 })
 
 await prove('hugren lager en variant, og kunden godtar den', async () => {
-  await panel('Hugr')
+  await panel('Forslag')
   await side.waitForSelector('#oppdrag')
   await tekst('Ingen forslag ennå')
   await side.type('#oppdrag', 'Lag en variant som er dobbelt så lang, og eksporter STEP.')
@@ -226,7 +229,7 @@ await prove('hugren lager en variant, og kunden godtar den', async () => {
 })
 
 await prove('et forslag kan forkastes, og designet er urørt', async () => {
-  await panel('Hugr')
+  await panel('Forslag')
   await side.waitForSelector('#oppdrag')
   await side.type('#oppdrag', 'Lag en variant til.')
   await klikk('Send')

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Panelet til den assisterende hugren. Kunden beskriver en jobb, hugren
+  // Forslagene på en egen gren (etappe 1). Kunden beskriver en jobb, hugren
   // arbeider på en egen gren og leverer et forslag. Godta og Forkast er
   // kundens knapper: hugren kan ikke endre designet selv.
   import { onMount, untrack } from 'svelte'

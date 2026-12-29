@@ -3,8 +3,8 @@
 Levende spesifikasjon etter norm «handover»: hvert punkt krysses av når det
 er levert. Kilden er Jørns versjon 28.12.2026
 ([docx](./2026-12-28%20Cadifai%20SolidCraft%20Handover%200.docx)); dette
-dokumentet er fasiten herfra. Etappe 1 er bygget og i drift. Etappe 2 er
-besluttet 29.12.2026 og står under [Etappeplan](#5-etappeplan).
+dokumentet er fasiten herfra. Etappe 1 og 2 er bygget og i
+drift, og TEST-punktene gjenstår ([Etappeplan](#5-etappeplan)).
 
 Planleggingsdokument for en ny drengr: Cadifai SolidCraft, en ferdig
 konfigurert web-tjeneste (SaaS) for parametrisk 3D-CAD med AI-agenter og
@@ -144,9 +144,10 @@ er delvis gjort, se [tilstanden etter chat 1](./2026-12-29-handover-1-til-2.md).
 
 ### Etappe 2 — hugren i samtale ved siden av editoren, som i Blogeditor
 
-Besluttet 29.12.2026. Bakgrunnen, prøvene som er gjort, og alt chat 2
-trenger for å bygge, står i
-[handover 1 → 2](./2026-12-29-handover-1-til-2.md).
+Status 29.12.2026: bygget, prøvd mot falsk Kontakter og falsk Opper, og i
+drift. TEST-punktet gjenstår: ingen hel samtale er kjørt med ekte modeller
+([tilstanden etter chat 2](./2026-12-29-handover-2-til-3.md)). Bakgrunnen
+for beslutningene står i [handover 1 → 2](./2026-12-29-handover-1-til-2.md).
 
 **Beslutninger**
 
@@ -165,53 +166,54 @@ trenger for å bygge, står i
 
 Kjøretiden
 
-- [ ] code-server og Zoo Code i imaget, pinnet til samme utgaver som
+- [x] code-server og Zoo Code i imaget, pinnet til samme utgaver som
       `blogeditor`, med det blanke UI-et i Cadify-profilen.
-- [ ] Én code-server per innlogget kontakt, som egen systembruker, startet
-      ved innlogging og stoppet når kontakten har gått.
+- [x] Én code-server per innlogget kontakt, som egen systembruker, startet
+      når kontakten åpner et prosjekt, og stoppet når kontakten har gått.
       `test/okt-prove/prov.sh` er prøven på skillet, og den flyttes over
       til det ekte imaget.
-- [ ] Nettet stengt for øktbrukerne unntatt tjeneren, og `compose.yaml`
+- [x] Nettet stengt for øktbrukerne unntatt tjeneren, og `compose.yaml`
       med rettighetene og rammene det krever.
-- [ ] `/ide/` sendt videre til kontaktens egen code-server, bak økten fra
+- [x] `/ide/` sendt videre til kontaktens egen code-server, bak økten fra
       Kontakter.
-- [ ] Veien til Opper gjennom tjeneren (`/intern/opper`), som legger på
+- [x] Veien til Opper gjennom tjeneren (`/intern/opper`), som legger på
       nøkkelen, logger forbruket på firma, person og prosjekt og håndhever
       rammene.
 
 Agentene
 
-- [ ] `hugr/agenter.json` og `hugr/regler/felles/` og
+- [x] `hugr/agenter.json` og `hugr/regler/felles/` og
       `hugr/regler/<modus>/`. SolidCrafts veiledninger hentes fra den
       pinnede CLI-en når imaget bygges.
-- [ ] Modusene til Zoo Code lages av fasiten. Hver har bare gruppen `mcp`,
+- [x] Modusene til Zoo Code lages av fasiten. Hver har bare gruppen `mcp`,
       og de innebygde modusene er skrevet over med tomme.
-- [ ] MCP-verktøyene for modellering, med de samme navnene som
+- [x] MCP-verktøyene for modellering, med de samme navnene som
       SolidCrafts egen MCP-tjener, og bare kommandofamiliene som er
       sluppet gjennom.
-- [ ] Broen fra verktøyene til den åpne fanen, ett angresteg per kall.
-- [ ] Agenten kan spørre kunden, og husker samtalen.
+- [x] Broen fra verktøyene til den åpne fanen, ett angresteg per kall.
+- [x] Agenten kan spørre kunden, og husker samtalen.
 
 Flaten
 
-- [ ] Samtalen til venstre og editoren til høyre, med skille som kan dras.
-- [ ] Valg av agent over skrivefeltet, med Dirigent som standard.
-- [ ] Lista over samtaler: egne, og de andre i firmaet har hatt om
+- [x] Samtalen til venstre og editoren til høyre, med skille som kan dras.
+- [x] Valg av agent over skrivefeltet, med Dirigent som standard.
+- [x] Lista over samtaler: egne, og de andre i firmaet har hatt om
       prosjektet (bare lesing).
 
 Samtalene
 
-- [ ] Ett lager per kontakt, og et register i Postgres med firma, kontakt,
+- [x] Ett lager per kontakt, og et register i Postgres med firma, kontakt,
       prosjekt, tid, tokens og kostnad.
-- [ ] Samtalene med i nattbackupen.
+- [x] Samtalene med i nattbackupen.
 
 Avslutning
 
 - [ ] Løkka i `hugr.rs` og det gamle hugr-panelet er tatt ut, eller
-      beholdt for varianter på en gren (avgjøres med Jørn).
-- [ ] `docs/erfaringsoverforing.md` med samme nummer på tilpasningene som
+      beholdt for varianter på en gren (avgjøres med Jørn). Beholdt til
+      det er avgjort, under «Forslag».
+- [x] `docs/erfaringsoverforing.md` med samme nummer på tilpasningene som
       i `blogeditor`, og README og AGENTS.md oppdatert.
-- [ ] `test/kjor.sh` dekker samtalen, verktøyene og skillet.
+- [x] `test/kjor.sh` dekker samtalen, verktøyene og skillet.
 - [ ] **TEST:** Jørn åpner et prosjekt med en plate og ber agenten knekke
       den til en L. Agenten spør om det den ikke vet (kant, høyde,
       K-faktor), gjør knekken mens Jørn ser på, Jørn angrer og gjør om, og

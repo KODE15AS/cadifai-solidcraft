@@ -1,9 +1,13 @@
-# Prøveoppsettet: det samme imaget som drift, mot falsk Kontakter og
-# falsk Opper (test/falsk-*.mjs på verten) og en tom database som bare
-# lever i minnet. Rører verken drift, Kontakter, Opper eller postgres.
+# Prøveoppsettet: imaget som skal i drift, mot falsk Kontakter og falsk
+# Opper (test/falsk-*.mjs) og en tom database som bare lever i minnet.
+# Rører verken drift, Kontakter, Opper eller postgres.
 #
-# Startes og stoppes av test/kjor.sh. Vertsnett, fordi den falske
-# Kontakter må ha samme adresse (127.0.0.1) for nettleseren og tjeneren.
+# Startes og stoppes av test/kjor.sh og test/okt-prove/prov.sh.
+#
+# Aldri vertsnett: containeren har NET_ADMIN og setter regler i nftables,
+# og på vertsnettet ville det vært brannmuren til raven. De falske
+# tjenestene deler i stedet nettet til tjeneren, så Kontakter har samme
+# adresse (127.0.0.1:18521) for nettleseren og for tjeneren.
 name: cadifai-solidcraft-prove
 services:
   db:
@@ -12,8 +16,7 @@ services:
     environment:
       POSTGRES_PASSWORD: prove
       POSTGRES_DB: prove
-    ports:
-      - "127.0.0.1:18523:5432"
+    networks: [prove]
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
@@ -23,32 +26,64 @@ services:
       retries: 60
 
   tjener:
-    image: cadifai-solidcraft:latest
+    image: ${PROVE_IMAGE:-cadifai-solidcraft:prove}
     container_name: cadifai-solidcraft-prove
     init: true
-    network_mode: host
     depends_on:
       db:
         condition: service_healthy
+    networks: [prove]
+    ports:
+      - "127.0.0.1:18520:18520"
+      - "127.0.0.1:18521:18521"
+      - "127.0.0.1:18522:18522"
     environment:
       PORT: 18520
-      # Tom RUTR: alle slipper til (bare i prøven).
-      RUTR: ""
-      DATABASE_URL: postgres://postgres:prove@127.0.0.1:18523/prove
+      # Prøvene kommer fra verten, som er porten ut av nettet under. Den
+      # står der rutr-gateway står i drift.
+      RUTR: 10.213.77.1
+      DATABASE_URL: postgres://postgres:prove@db:5432/prove
       OIDC_UTSTEDER: http://127.0.0.1:18521
       OIDC_INTERN: http://127.0.0.1:18521
       OIDC_TILBAKE: http://127.0.0.1:18520/oidc/tilbake
       OPPER_BASE: http://127.0.0.1:18522
       OPPER_NOKKEL: prove-nokkel
       HUGR_MODELL: prove/manus
+      TZ: Europe/Oslo
     tmpfs:
       - /data:uid=1000,gid=1000,mode=0755,exec
+      - /samtaler:mode=0711
+    # De samme rettighetene og rammene som i drift (compose.yaml).
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, DAC_READ_SEARCH, KILL]
+    cap_add: [SETUID, SETGID, DAC_READ_SEARCH, KILL, NET_ADMIN, CHOWN, DAC_OVERRIDE, FOWNER]
+    pids_limit: 4096
+    mem_limit: 14g
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18520/healthz"]
       interval: 1s
       timeout: 3s
       retries: 60
+
+  kontakter: &falsk
+    image: ${PROVE_IMAGE:-cadifai-solidcraft:prove}
+    init: true
+    user: "1000:1000"
+    network_mode: service:tjener
+    entrypoint: [/usr/lib/code-server/lib/node]
+    command: [/prove/falsk-kontakter.mjs, "18521", "0.0.0.0"]
+    volumes:
+      - ./test:/prove:ro
+    cap_drop: [ALL]
+
+  opper:
+    <<: *falsk
+    command: [/prove/falsk-opper.mjs, "18522", "0.0.0.0"]
+
+networks:
+  prove:
+    ipam:
+      config:
+        - subnet: 10.213.77.0/28
+          gateway: 10.213.77.1

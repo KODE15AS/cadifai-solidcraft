@@ -166,7 +166,7 @@ async fn lokke(app: &App, k: &Kjoring, nokkel: &str, oppdrag: &str) -> anyhow::R
         let (inn, ut) = (svar["usage"]["prompt_tokens"].as_i64().unwrap_or(0), svar["usage"]["completion_tokens"].as_i64().unwrap_or(0));
         brukt += inn + ut;
         let modell = svar["model"].as_str().unwrap_or(&app.o.modell);
-        db::logg_forbruk(&app.db, k.firma, k.prosjekt, k.forslag, &k.person, &k.person_navn, modell, inn, ut, kostnad(overskrift.as_deref(), &svar), ms).await;
+        db::logg_forbruk(&app.db, k.firma, Some(k.prosjekt), Some(k.forslag), None, &k.person, &k.person_navn, modell, inn, ut, kostnad(overskrift.as_deref(), &svar), ms).await;
 
         let melding = &svar["choices"][0]["message"];
         if melding.is_null() {

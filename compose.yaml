@@ -43,11 +43,17 @@ services:
       HUGR_MODELL: "${HUGR_MODELL:-anthropic/claude-sonnet-5-5}"
       HUGR_MAKS_TOKENS_JOBB: "${HUGR_MAKS_TOKENS_JOBB:-200000}"
       HUGR_MAKS_TOKENS_MAANED: "${HUGR_MAKS_TOKENS_MAANED:-5000000}"
+      # Så mange kontakter kan ha samtalen åpen samtidig. Hver er en
+      # code-server på rundt 600 MB (mem_limit under).
+      MAKS_OKTER: "${MAKS_OKTER:-12}"
       TZ: Europe/Oslo
     volumes:
       # Prosjektrepoene (ett bare-repo per prosjekt), arbeidstrærne til
       # hugren, bildene og eksportene. Backup: ops/backup.sh.
       - ./data:/data
+      # Samtalene, én mappe per firma og kontakt. Kontakten eier sin egen
+      # (bruker 20000 til 29999), og foreldremappene eies av root.
+      - ./data/samtaler:/samtaler
       # Levert av Bitvordr: cadifai-solidcraft/postgres og shared/opper.
       # Mappene monteres, ikke filene, så en ny verdi gjelder etter en
       # omstart. /hemmelig kan bare root åpne (Dockerfile), og tjeneren
@@ -62,17 +68,23 @@ services:
         ipv4_address: 172.31.200.227
       # Internt nett uten vei ut: bare databasen.
       postgres-nett:
-    # Ingen nye rettigheter for det tjeneren starter, og ingen kapabiliteter
-    # utover dem som trengs for å lese /hemmelig og gi fra seg root.
+    # Ingen nye rettigheter for det tjeneren starter. Kapabilitetene er for
+    # root ved oppstart og for forelderen (tjener/src/forelder.rs). Tjeneren
+    # og øktene går som vanlige brukere og har ingen av dem.
+    #   DAC_READ_SEARCH            lese /hemmelig
+    #   SETUID, SETGID             gi fra seg root, og starte en økt som kontakten
+    #   NET_ADMIN                  stenge nettet for øktene (bare i containerens eget nett)
+    #   CHOWN, DAC_OVERRIDE, FOWNER  mappene til kontaktene
     # KILL: docker-init (root) sender stoppsignalet videre til tjeneren,
     # som går som en annen bruker. Uten den dør docker-init med «Operation
     # not permitted», og tjeneren drepes i stedet for å stoppes (29.12.2026).
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, DAC_READ_SEARCH, KILL]
-    pids_limit: 512
-    mem_limit: 6g
+    cap_add: [SETUID, SETGID, DAC_READ_SEARCH, KILL, NET_ADMIN, CHOWN, DAC_OVERRIDE, FOWNER]
+    # Teller tråder. En økt er fem til seks Node-prosesser.
+    pids_limit: 4096
+    mem_limit: 14g
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8520/healthz"]
       interval: 30s

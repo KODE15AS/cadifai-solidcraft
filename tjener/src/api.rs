@@ -30,7 +30,7 @@ pub struct OktIgjen(pub u64);
 pub struct Feil(StatusCode, Value);
 
 impl Feil {
-    fn ny(status: StatusCode, tekst: impl Into<String>) -> Feil {
+    pub fn ny(status: StatusCode, tekst: impl Into<String>) -> Feil {
         Feil(status, json!({ "feil": tekst.into() }))
     }
     fn ugyldig(tekst: impl Into<String>) -> Feil {
@@ -71,10 +71,10 @@ impl From<std::io::Error> for Feil {
     }
 }
 
-type Svar<T = Json<Value>> = Result<T, Feil>;
+pub type Svar<T = Json<Value>> = Result<T, Feil>;
 
 /// Firmaet personen arbeider for. Uten firma i Kontakter er det ingen kunde.
-fn firma(p: &Person) -> Result<i64, Feil> {
+pub fn firma(p: &Person) -> Result<i64, Feil> {
     p.firma.as_ref().map(|f| f.id).ok_or_else(|| Feil::ny(StatusCode::FORBIDDEN, "Du er ikke knyttet til noe firma i Kontakter. Prosjektene tilhører et firma."))
 }
 
@@ -113,7 +113,7 @@ pub async fn meg(State(app): State<Arc<App>>, Extension(p): Extension<Person>, E
         "firmaer": p.firmaer,
         "okt_sekunder": igjen.0,
         "solidcraft": { "versjon": app.o.sc_versjon, "sti": format!("/sc/{}/", app.o.sc_versjon) },
-        "hugr": { "klar": app.o.opper_nokkel.is_some(), "modell": app.o.modell, "tokens_brukt": brukt, "tokens_tak": app.o.maks_tokens_maaned },
+        "hugr": { "klar": app.o.opper_nokkel.is_some(), "modell": app.o.modell, "modeller": app.fasit.modeller.keys().collect::<Vec<_>>(), "tokens_brukt": brukt, "tokens_tak": app.o.maks_tokens_maaned },
     })))
 }
 
@@ -554,4 +554,23 @@ pub async fn forbruk(State(app): State<Arc<App>>, Extension(p): Extension<Person
         "tokens_tak": app.o.maks_tokens_maaned,
         "modell": app.o.modell,
     })))
+}
+
+/// `POST /api/samtale/start`: starter kontaktens egen code-server, eller
+/// svarer at den alt går.
+pub async fn start_samtale(State(app): State<Arc<App>>, Extension(p): Extension<Person>) -> Svar {
+    firma(&p)?;
+    if !app.okter.klar() {
+        return Err(Feil::ny(StatusCode::SERVICE_UNAVAILABLE, "Samtalen med hugren er ikke tilgjengelig nå. Editoren virker som før."));
+    }
+    let okt = app.okter.start(&app, &p).await.map_err(|e| Feil::ny(StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
+    // Code-serveren bruker et par sekunder. Svarer den ikke innen fristen,
+    // viser `/ide/` en side som laster seg selv på nytt.
+    for _ in 0..75 {
+        if okt.koble().await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    Ok(Json(json!({ "ok": true, "sti": "/ide/" })))
 }

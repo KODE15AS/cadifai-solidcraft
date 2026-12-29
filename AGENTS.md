@@ -27,6 +27,9 @@ git-revisjon og en assisterende hugr (norm «hugr»).
   Kontakter, hemmeligheter, økte kostnadsrammer og sletting av kundedata
   følger fortsatt normen. En omstart logger alle ut. Det som er satt i
   drift, står i handoveren.
+- Alt som er lagt rundt Zoo Code, står i `docs/erfaringsoverforing.md`, med
+  hvordan det prøves. Les det før Zoo Code, code-server eller SolidCraft
+  oppgraderes.
 - Hemmeligheter kommer fra Bitvordr til `secrets/` og havner aldri i git,
   chat eller logg.
 - Synlig tekst og commit-meldinger på norsk bokmål (norm «språk»).
