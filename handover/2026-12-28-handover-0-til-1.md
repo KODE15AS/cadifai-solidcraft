@@ -59,8 +59,11 @@ Deretter: TEST-punktet i etappe 1.
   og kl. 09.04 satte `ops/ta-i-bruk-databasepassord.sh` passordet på
   rollen og startet drengen på nytt. Bitwarden, fila og rollen har nå
   samme verdi, og `postgres/secrets/cadifai_solidcraft.env` er slettet.
-- **Punkt 2 gjenstår:** `shared/opper` er ikke levert
-  (`secrets/opper/` er tom), så hugren er ikke klar.
+- **Punkt 2 er gjort.** Jørn leverte `shared/opper` kl. 09.05, og
+  drengen ble startet på nytt kl. 09.06. Nøkkelen og modellen er prøvd
+  med ett kall fra containeren (`anthropic/claude-sonnet-5-5` svarte 200).
+  En hel jobb hos hugren mot Opper er ikke prøvd ennå: det er en del av
+  TEST-punktet.
 - **Feil rettet:** `cap_drop: [ALL]` tok også `KILL`, så `docker-init`
   fikk ikke sendt stoppsignalet til tjeneren (`[FATAL tini] … Operation
   not permitted`). Tjeneren ble drept i stedet for stoppet ved hver
