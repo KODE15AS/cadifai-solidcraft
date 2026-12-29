@@ -18,6 +18,15 @@ git-revisjon og en assisterende hugr (norm «hugr»).
 - Hugren når bare verktøyene drengens egen MCP-tjeneste gir den. Den får
   aldri SolidCraft direkte, filer, terminal, git eller `docker.sock`.
 - Repo, DNS, brannmur og andre kritiske handlinger følger norm «bestilling».
+- **Oppdatering i drift (Jørn 29.12.2026):** Agenten bygger og starter
+  `cadifai-solidcraft` på nytt selv, uten bestilling, når `test/kjor.sh`
+  og prøven på skillet mellom kontakter er grønne og det er tatt backup.
+  Det er et bevisst avvik fra norm «bestilling» for denne drengen.
+  Unntaket gjelder bare denne containeren, med rettighetene som står i
+  handover 1 → 2. Repo, DNS, brannmur, `rutr-gateway`, rettigheter i
+  Kontakter, hemmeligheter, økte kostnadsrammer og sletting av kundedata
+  følger fortsatt normen. En omstart logger alle ut. Det som er satt i
+  drift, står i handoveren.
 - Hemmeligheter kommer fra Bitvordr til `secrets/` og havner aldri i git,
   chat eller logg.
 - Synlig tekst og commit-meldinger på norsk bokmål (norm «språk»).

@@ -291,9 +291,9 @@ Har en kontakt flere faner, går kallene til den som sist ble brukt, som i
 7. Opprydding, dokumentasjon og TEST-punktet.
 
 Alt bygges og prøves i prøveoppsettet (`compose.prove.yaml`, falsk
-Kontakter og falsk Opper). Spør Jørn før etappe 2 settes i drift:
-`blogeditor` har et eget unntak fra norm «bestilling» for det, denne
-drengen har ikke.
+Kontakter og falsk Opper). Jørn ga 29.12.2026 denne drengen et eget
+unntak fra norm «bestilling» for å sette etappe 2 i drift. Vilkårene
+står i `AGENTS.md` («Oppdatering i drift»).
 
 ## 5. Åpent hos Jørn
 
