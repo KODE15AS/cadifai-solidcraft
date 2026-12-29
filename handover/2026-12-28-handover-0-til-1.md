@@ -47,6 +47,25 @@ selv. Alle tre krever stegene under.
 
 Deretter: TEST-punktet i etappe 1.
 
+### Oppdatering 29.12.2026
+
+- **Punkt 1 er gjort:** `cadifai-solidcraft:bruk` ligger i rollen
+  «Super admin» (sett med `tjeneste rolle liste` kl. 08.53).
+- **Punkt 3 er halvveis.** Jørn la en ny verdi for
+  `cadifai-solidcraft/postgres` i veiviseren kl. 08.52 og tok den i bruk
+  med omstart. Rollen i postgres hadde fortsatt det gamle passordet, så
+  drengen kom ikke inn i databasen, og Bitvordr satte de gamle filene
+  tilbake etter ett minutt. Drengen er frisk på det gamle passordet.
+  **Bitwarden har den nye verdien som nyeste, og den er ikke i bruk.**
+  Veien videre: «Installer på Raven» uten omstart, og så
+  `ops/ta-i-bruk-databasepassord.sh` (README, «Kjøre og sjekke»).
+  Deretter slettes `postgres/secrets/cadifai_solidcraft.env`.
+- **Feil rettet:** `cap_drop: [ALL]` tok også `KILL`, så `docker-init`
+  fikk ikke sendt stoppsignalet til tjeneren (`[FATAL tini] … Operation
+  not permitted`). Tjeneren ble drept i stedet for stoppet ved hver
+  omstart. `KILL` er lagt til i `compose.yaml` og `compose.prove.yaml`,
+  og drengen er laget på nytt.
+
 ## Gjort i andre repoer
 
 | Repo | Hva | Commit |

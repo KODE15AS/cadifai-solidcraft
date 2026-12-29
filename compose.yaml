@@ -64,10 +64,13 @@ services:
       postgres-nett:
     # Ingen nye rettigheter for det tjeneren starter, og ingen kapabiliteter
     # utover dem som trengs for å lese /hemmelig og gi fra seg root.
+    # KILL: docker-init (root) sender stoppsignalet videre til tjeneren,
+    # som går som en annen bruker. Uten den dør docker-init med «Operation
+    # not permitted», og tjeneren drepes i stedet for å stoppes (29.12.2026).
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    cap_add: [SETUID, SETGID, DAC_READ_SEARCH]
+    cap_add: [SETUID, SETGID, DAC_READ_SEARCH, KILL]
     pids_limit: 512
     mem_limit: 6g
     healthcheck:

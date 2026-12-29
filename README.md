@@ -134,6 +134,13 @@ Hemmelighetene leveres av Bitvordr til `secrets/` (ikke i Git):
 | `cadifai-solidcraft/postgres` | `secrets/postgres/USER`, `PASS` | databasen `cadifai_solidcraft` |
 | `shared/opper` | `secrets/opper/TOKEN-NAME`, `TOKEN-VALUE` | modellene til hugren |
 
+**Passordet til databasen byttes i tre steg**, fordi det står både i fila
+og på rollen i `postgres`: lagre den nye verdien i Bitvordr, trykk
+«Installer på Raven» på raden i `https://bitvordr.kode15.app` (uten
+omstart), og kjør `ops/ta-i-bruk-databasepassord.sh`. «Lagre og ta i
+bruk» med omstart virker ikke for dette paret: tjeneren kommer ikke inn
+i databasen med den nye verdien, og Bitvordr setter den gamle tilbake.
+
 Uten nøkkelen til Opper virker alt unntatt hugren, og flaten sier det.
 Nøklene leses ved oppstart, som root, fra `/hemmelig`. Så gir tjeneren
 fra seg root, og verken `solidcraft-cli` eller noe annet den starter, når dem.
